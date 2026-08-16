@@ -42,6 +42,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await prefs.setString('units', _units);
   }
 
+  /// ✅ Safely get the first letter for the avatar.
+  /// Handles null, empty, or whitespace-only strings.
+  String _getInitials() {
+    final String? name = widget.user.displayName?.trim();
+    if (name != null && name.isNotEmpty) {
+      return name[0].toUpperCase();
+    }
+    final String? email = widget.user.email?.trim();
+    if (email != null && email.isNotEmpty) {
+      return email[0].toUpperCase();
+    }
+    return 'U';
+  }
+
+  /// ✅ Safe display name – never returns empty string.
+  String _getDisplayName() {
+    final name = widget.user.displayName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final email = widget.user.email?.trim();
+    if (email != null && email.isNotEmpty) return email;
+    return 'User';
+  }
+
   @override
   Widget build(BuildContext context) {
     return GradientBackground(
@@ -82,18 +105,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Colors.teal.withValues(alpha: 1.0),
-            Colors.black.withValues(alpha: 0.5),
-          ],
+          colors: [Colors.teal.withAlpha(255), Colors.black.withAlpha(128)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.teal.withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: Colors.teal.withAlpha(77), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Colors.black.withAlpha(26),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -110,21 +130,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           radius: 28,
           backgroundColor: Colors.white.withOpacity(0.2),
           backgroundImage:
-              widget.user.photoURL != null
+              widget.user.photoURL != null && widget.user.photoURL!.isNotEmpty
                   ? NetworkImage(widget.user.photoURL!)
                   : null,
           child:
-              widget.user.photoURL == null
+              widget.user.photoURL == null || widget.user.photoURL!.isEmpty
                   ? Text(
-                    widget.user.displayName?.substring(0, 1)?.toUpperCase() ??
-                        widget.user.email?.substring(0, 1)?.toUpperCase() ??
-                        'U',
+                    _getInitials(), // ✅ Safe – no RangeError
                     style: const TextStyle(fontSize: 24),
                   )
                   : null,
         ),
         title: Text(
-          widget.user.displayName ?? 'No Name',
+          _getDisplayName(), // ✅ Safe – never empty
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 16,
@@ -219,7 +237,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Button row – identical dimensions for both states
               Row(
                 children: [
                   isConnected
@@ -245,9 +262,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              // Fixed-height area – ensures card size never changes
               SizedBox(
-                height: 60, // enough for 2 lines of text
+                height: 60,
                 child:
                     isConnected
                         ? Column(
@@ -283,7 +299,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Reusable button for both states – ensures identical dimensions
   Widget _buildStatusButton({
     required IconData icon,
     required String label,

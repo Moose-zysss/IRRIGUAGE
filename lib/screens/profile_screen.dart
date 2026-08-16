@@ -24,6 +24,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // ✅ Safe initial – never throws RangeError
+  String _getInitials() {
+    final String? name = widget.user.displayName?.trim();
+    if (name != null && name.isNotEmpty) return name[0].toUpperCase();
+    final String? email = widget.user.email?.trim();
+    if (email != null && email.isNotEmpty) return email[0].toUpperCase();
+    return 'U';
+  }
+
+  // ✅ Safe display name – never empty
+  String _getDisplayName() {
+    final String? name = widget.user.displayName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final String? email = widget.user.email?.trim();
+    if (email != null && email.isNotEmpty) return email;
+    return 'User';
+  }
+
   Future<void> _changePassword() async {
     final currentPasswordCtrl = TextEditingController();
     final newPasswordCtrl = TextEditingController();
@@ -79,8 +97,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   }
                   setState(() => _isLoading = true);
                   try {
+                    // Email is required for reauthentication – safe fallback
+                    final email = widget.user.email;
+                    if (email == null || email.isEmpty) {
+                      throw Exception('No email associated with this account.');
+                    }
                     final credential = EmailAuthProvider.credential(
-                      email: widget.user.email!,
+                      email: email,
                       password: currentPasswordCtrl.text,
                     );
                     await widget.user.reauthenticateWithCredential(credential);
@@ -202,20 +225,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 radius: 60,
                                 backgroundColor: Colors.teal.shade100,
                                 backgroundImage:
-                                    widget.user.photoURL != null
+                                    widget.user.photoURL != null &&
+                                            widget.user.photoURL!.isNotEmpty
                                         ? CachedNetworkImageProvider(
                                           widget.user.photoURL!,
                                         )
                                         : null,
                                 child:
-                                    widget.user.photoURL == null
+                                    widget.user.photoURL == null ||
+                                            widget.user.photoURL!.isEmpty
                                         ? Text(
-                                          widget.user.displayName
-                                                  ?.substring(0, 1)
-                                                  .toUpperCase() ??
-                                              widget.user.email!
-                                                  .substring(0, 1)
-                                                  .toUpperCase(),
+                                          _getInitials(), // ✅ Safe
                                           style: const TextStyle(
                                             fontSize: 48,
                                             fontWeight: FontWeight.bold,
@@ -224,7 +244,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         )
                                         : null,
                               ),
-                              if (widget.user.photoURL != null)
+                              if (widget.user.photoURL != null &&
+                                  widget.user.photoURL!.isNotEmpty)
                                 Positioned(
                                   bottom: 0,
                                   right: 0,
@@ -249,7 +270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Column(
                           children: [
                             Text(
-                              widget.user.displayName ?? 'No Name',
+                              _getDisplayName(), // ✅ Safe
                               style: const TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,

@@ -36,7 +36,18 @@ class AuthService {
         credential,
       );
 
-      await _updateUserData(userCredential.user!);
+      // ✅ Try to update Firestore, but don't let failure break sign-in
+      try {
+        await _updateUserData(userCredential.user!);
+      } catch (firestoreError) {
+        // Log the error, but don't rethrow – user is already signed in.
+        developer.log(
+          'Firestore update failed for user ${userCredential.user!.uid}: $firestoreError',
+          name: 'AuthService',
+        );
+        // Optionally, you could show a non‑blocking snackbar later.
+      }
+
       return userCredential.user;
     } catch (e) {
       developer.log('Google Sign-In Error: $e', name: 'AuthService');
@@ -102,7 +113,15 @@ class AuthService {
       UserCredential userCredential = await _auth.signInWithCredential(
         credential,
       );
-      await _updateUserData(userCredential.user!);
+      // ✅ Try to update Firestore, but don't let failure break sign-in
+      try {
+        await _updateUserData(userCredential.user!);
+      } catch (firestoreError) {
+        developer.log(
+          'Firestore update failed for phone user ${userCredential.user!.uid}: $firestoreError',
+          name: 'AuthService',
+        );
+      }
       return userCredential.user;
     } catch (e) {
       developer.log('Phone Sign-In Error: $e', name: 'AuthService');
