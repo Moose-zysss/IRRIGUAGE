@@ -1,16 +1,29 @@
-# irriguage
+# Irriguage
 
-A new Flutter project.
+Irriguage is a smart irrigation mobile application developed using Flutter. It is designed to
+monitor and manage an IoT-based irrigation system.
 
-## Getting Started
+## Built With
 
-This project is a starting point for a Flutter application.
+- Flutter
+- Dart
+- Firebase
+- IoT Sensors
 
-A few resources to get you started if this is your first Flutter project:
+## Developer
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+**John Moises Abadines**
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- BS Information Technology Student
+- Flutter Developer
+- Aspiring Cybersecurity Professional
+- GitHub: [@Moosiest31](https://github.com/Moosiest31)
+
+## Project
+
+This project is developed as part of a Bachelor of Science in Information Technology capstone
+project.
+
+---
+
+Copyright 2026 John Moises Abadines
