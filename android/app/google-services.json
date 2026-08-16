@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "945365429030",
+    "project_id": "irriguage-lorawan",
+    "storage_bucket": "irriguage-lorawan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:945365429030:android:282552c8eb2b9fd58c2fe7",
+        "android_client_info": {
+          "package_name": "com.example.irriguage"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "945365429030-r134pp95ak52j9nesbsfteob3acregje.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.irriguage",
+            "certificate_hash": "ee61e0fe9f7efff666a45ac4df0723dc870ec407"
+          }
+        },
+        {
+          "client_id": "945365429030-92qame3vmvu4ucihb0kcr9shre9le6mj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6J7idqqdCfxYwoSNrA_IXh-DeVKCkez8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "945365429030-92qame3vmvu4ucihb0kcr9shre9le6mj.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "945365429030-opjjk46vtuq48shn1v0afpueofpdolm4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.irriguage"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
