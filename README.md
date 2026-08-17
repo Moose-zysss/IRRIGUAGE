@@ -11,7 +11,7 @@ monitor and manage an IoT-based irrigation system.
 
 ## Developer
 
-**John Moises Abadines**
+**John Moises A. Abadines**
 
 - BS Information Technology Student
 - GitHub: [@Moose-zysss](https://github.com/Moose-zysss)
