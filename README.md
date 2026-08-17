@@ -8,15 +8,12 @@ monitor and manage an IoT-based irrigation system.
 - Flutter
 - Dart
 - Firebase
-- IoT Sensors
 
 ## Developer
 
 **John Moises Abadines**
 
 - BS Information Technology Student
-- Flutter Developer
-- Aspiring Cybersecurity Professional
 - GitHub: [@Moosiest31](https://github.com/Moosiest31)
 
 ## Project
