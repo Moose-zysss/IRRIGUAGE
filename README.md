@@ -14,7 +14,7 @@ monitor and manage an IoT-based irrigation system.
 **John Moises Abadines**
 
 - BS Information Technology Student
-- GitHub: [@Moosiest31](https://github.com/Moosiest31)
+- GitHub: [@Moose-zysss](https://github.com/Moose-zysss)
 
 ## Project
 
