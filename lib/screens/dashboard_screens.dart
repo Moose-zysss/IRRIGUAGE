@@ -28,7 +28,7 @@ class DashboardScreen extends StatelessWidget {
       child: Column(
         children: [
           const AppHeader(),
-          const SizedBox(height: 12), // ✅ Added space after app header
+          const SizedBox(height: 12), //
           Expanded(
             child: SafeArea(
               top: false,

@@ -15,6 +15,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _zoomAnimation;
+  late Animation<double> _rotateAnimation;
 
   @override
   void initState() {
@@ -29,6 +30,12 @@ class _SplashScreenState extends State<SplashScreen>
     _zoomAnimation = Tween<double>(
       begin: 1.0,
       end: 1.04,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+    // Gentle rotation for the logo: -5° ↔ 5°
+    _rotateAnimation = Tween<double>(
+      begin: -0.05,
+      end: 0.05,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
     _checkAuthAndNavigate();
@@ -196,7 +203,7 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
 
-            // MAIN CONTENT with subtle zoom
+            // MAIN CONTENT with subtle zoom + logo rotation + progress bar
             Center(
               child: AnimatedBuilder(
                 animation: _zoomAnimation,
@@ -206,30 +213,27 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // LOGO + OUTER LOADING RING
+                        // LOGO + ROTATION ANIMATION
                         SizedBox(
                           width: 250,
                           height: 250,
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              // OUTER LOADING RING
-                              SizedBox(
+                              // Outer decorative ring (no loading)
+                              Container(
                                 width: 245,
                                 height: 245,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 3,
-                                  valueColor:
-                                      const AlwaysStoppedAnimation<Color>(
-                                        Colors.tealAccent,
-                                      ),
-                                  backgroundColor: Colors.white.withOpacity(
-                                    0.08,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.08),
+                                    width: 2,
                                   ),
                                 ),
                               ),
 
-                              // SECOND RING
+                              // Second ring
                               Container(
                                 width: 228,
                                 height: 228,
@@ -242,35 +246,38 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
 
-                              // LOGO CONTAINER
-                              Container(
-                                width: 210,
-                                height: 210,
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withOpacity(0.08),
-                                  border: Border.all(
-                                    color: Colors.white.withOpacity(0.12),
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.15),
-                                      blurRadius: 30,
-                                      offset: const Offset(0, 10),
+                              // Logo with rotation
+                              RotationTransition(
+                                turns: _rotateAnimation,
+                                child: Container(
+                                  width: 210,
+                                  height: 210,
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withOpacity(0.08),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.12),
+                                      width: 1.5,
                                     ),
-                                  ],
-                                ),
-                                child: Image.asset(
-                                  'assets/logo.png',
-                                  fit: BoxFit.contain,
-                                  errorBuilder:
-                                      (_, __, ___) => const Icon(
-                                        Icons.water_drop,
-                                        size: 100,
-                                        color: Colors.white,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.15),
+                                        blurRadius: 30,
+                                        offset: const Offset(0, 10),
                                       ),
+                                    ],
+                                  ),
+                                  child: Image.asset(
+                                    'assets/logo.png',
+                                    fit: BoxFit.contain,
+                                    errorBuilder:
+                                        (_, __, ___) => const Icon(
+                                          Icons.water_drop,
+                                          size: 100,
+                                          color: Colors.white,
+                                        ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -299,6 +306,23 @@ class _SplashScreenState extends State<SplashScreen>
                             color: Colors.white.withOpacity(0.75),
                             fontSize: 15,
                             letterSpacing: 1,
+                          ),
+                        ),
+
+                        const SizedBox(height: 30),
+
+                        // HORIZONTAL PROGRESS BAR (indeterminate)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 60),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: LinearProgressIndicator(
+                              minHeight: 6,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Colors.tealAccent,
+                              ),
+                              backgroundColor: Colors.white.withOpacity(0.15),
+                            ),
                           ),
                         ),
                       ],
