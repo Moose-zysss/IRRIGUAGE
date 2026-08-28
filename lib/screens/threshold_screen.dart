@@ -31,6 +31,13 @@ class _ThresholdScreenState extends State<ThresholdScreen>
     super.dispose();
   }
 
+  // ---- Responsive helper ----
+  double _scale(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    return (width / 375).clamp(0.8, 1.2);
+  }
+
+  // ---- Existing logic ----
   void _handleReset(ThresholdProvider provider) {
     _resetController.forward(from: 0.0).then((_) {
       provider.resetToDefaults();
@@ -144,8 +151,11 @@ class _ThresholdScreenState extends State<ThresholdScreen>
     );
   }
 
+  // ---- UI Build ----
   @override
   Widget build(BuildContext context) {
+    final scale = _scale(context);
+
     return GradientBackground(
       child: Column(
         children: [
@@ -155,25 +165,26 @@ class _ThresholdScreenState extends State<ThresholdScreen>
               top: false,
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16 * scale,
+                  vertical: 8 * scale,
                 ),
                 child: Column(
                   children: [
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8 * scale),
                     // Main settings card
                     _buildGlassCard(
+                      scale: scale,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Threshold Adjustment',
                                 style: TextStyle(
-                                  fontSize: 20,
+                                  fontSize: 20 * scale,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
                                 ),
@@ -197,21 +208,22 @@ class _ThresholdScreenState extends State<ThresholdScreen>
                                           Icons.restore,
                                           color: Colors.greenAccent,
                                         ),
-                                        iconSize: 28,
-                                        splashRadius: 24,
+                                        iconSize: 28 * scale,
+                                        splashRadius: 24 * scale,
                                         tooltip: 'Reset to defaults',
                                       ),
                                     ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          SizedBox(height: 16 * scale),
                           Consumer<ThresholdProvider>(
                             builder:
                                 (ctx, threshold, _) => Column(
                                   children: [
                                     _buildSlider(
                                       context: ctx,
+                                      scale: scale,
                                       title: 'Irrigation Threshold',
                                       subtitle:
                                           'Pump activates below this moisture %',
@@ -226,9 +238,10 @@ class _ThresholdScreenState extends State<ThresholdScreen>
                                               threshold.irrigationThreshold =
                                                   val,
                                     ),
-                                    const SizedBox(height: 28),
+                                    SizedBox(height: 28 * scale),
                                     _buildSlider(
                                       context: ctx,
+                                      scale: scale,
                                       title: 'Pump Run Duration',
                                       subtitle: 'How long pump stays ON',
                                       value: threshold.pumpDuration.toDouble(),
@@ -246,47 +259,84 @@ class _ThresholdScreenState extends State<ThresholdScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    // Plant Presets card
+                    SizedBox(height: 20 * scale),
+
+                    // -------- UPDATED PLANT PRESETS CARD --------
                     _buildGlassCard(
+                      scale: scale,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Plant Presets',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
+                          // ---- Header with "Add Custom" button ----
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Plant Presets',
+                                style: TextStyle(
+                                  fontSize: 18 * scale,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              // More noticeable "Add Custom" button
+                              Consumer<ThresholdProvider>(
+                                builder:
+                                    (ctx, provider, _) => ElevatedButton.icon(
+                                      onPressed:
+                                          () => _showAddCustomPresetDialog(
+                                            ctx,
+                                            provider,
+                                          ),
+                                      icon: Icon(Icons.add, size: 18 * scale),
+                                      label: Text(
+                                        'Add Custom',
+                                        style: TextStyle(fontSize: 13 * scale),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFF2E9E9E,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 12 * scale,
+                                          vertical: 8 * scale,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            20 * scale,
+                                          ),
+                                        ),
+                                        elevation: 2,
+                                      ),
+                                    ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Tap to apply – long‑press custom to delete',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
+                          SizedBox(height: 12 * scale),
+
+                          // ---- Preset chips ----
                           Consumer<ThresholdProvider>(
                             builder:
                                 (ctx, threshold, _) => Wrap(
-                                  spacing: 12,
-                                  runSpacing: 12,
+                                  spacing: 12 * scale,
+                                  runSpacing: 12 * scale,
                                   children: [
                                     _buildPresetChip(
                                       label: 'Tomato',
+                                      scale: scale,
                                       onTap:
                                           () => _applyPreset(threshold, 45, 25),
                                     ),
                                     _buildPresetChip(
                                       label: 'Watermelon',
+                                      scale: scale,
                                       onTap:
                                           () => _applyPreset(threshold, 35, 40),
                                     ),
                                     _buildPresetChip(
                                       label: 'Cabbage',
+                                      scale: scale,
                                       onTap:
                                           () => _applyPreset(threshold, 55, 20),
                                     ),
@@ -298,6 +348,7 @@ class _ThresholdScreenState extends State<ThresholdScreen>
                                           final preset = entry.value;
                                           return _buildPresetChip(
                                             label: preset.name,
+                                            scale: scale,
                                             onTap:
                                                 () => _applyPreset(
                                                   threshold,
@@ -314,21 +365,16 @@ class _ThresholdScreenState extends State<ThresholdScreen>
                                             isCustom: true,
                                           );
                                         }),
-                                    _buildAddCustomChip(
-                                      onTap:
-                                          () => _showAddCustomPresetDialog(
-                                            context,
-                                            threshold,
-                                          ),
-                                    ),
                                   ],
                                 ),
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8 * scale),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+
+                    // --------------------------------------------
+                    SizedBox(height: 20 * scale),
                   ],
                 ),
               ),
@@ -339,34 +385,42 @@ class _ThresholdScreenState extends State<ThresholdScreen>
     );
   }
 
-  // Glass card with moisture‑gauge gradient (teal → black)
-  Widget _buildGlassCard({required Widget child}) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.teal.withValues(alpha: 1.0),
-            Colors.black.withValues(alpha: 0.5),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.teal.withValues(alpha: 0.3), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+  // ---- Glass card with full width ----
+  Widget _buildGlassCard({required Widget child, required double scale}) {
+    return SizedBox(
+      width: double.infinity,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.teal.withValues(alpha: 1.0),
+              Colors.black.withValues(alpha: 0.5),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-        ],
+          borderRadius: BorderRadius.circular(24 * scale),
+          border: Border.all(
+            color: Colors.teal.withValues(alpha: 0.3),
+            width: 1 * scale,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 8 * scale,
+              offset: Offset(0, 3 * scale),
+            ),
+          ],
+        ),
+        child: Padding(padding: EdgeInsets.all(16 * scale), child: child),
       ),
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 
+  // ---- Preset chip ----
   Widget _buildPresetChip({
     required String label,
+    required double scale,
     required VoidCallback onTap,
     VoidCallback? onLongPress,
     bool isCustom = false,
@@ -375,7 +429,10 @@ class _ThresholdScreenState extends State<ThresholdScreen>
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: 14 * scale,
+          vertical: 8 * scale,
+        ),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors:
@@ -391,51 +448,28 @@ class _ThresholdScreenState extends State<ThresholdScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(40),
+          borderRadius: BorderRadius.circular(40 * scale),
           border: Border.all(
             color: Colors.white.withValues(alpha: 0.3),
-            width: 0.8,
+            width: 0.8 * scale,
           ),
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddCustomChip({required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.3),
-            width: 0.8,
-          ),
-        ),
-        child: const Text(
-          '+ Add custom',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w500,
-            fontSize: 13,
+            fontSize: 13 * scale,
           ),
         ),
       ),
     );
   }
 
+  // ---- Slider ----
   Widget _buildSlider({
     required BuildContext context,
+    required double scale,
     required String title,
     required String subtitle,
     required double value,
@@ -449,28 +483,30 @@ class _ThresholdScreenState extends State<ThresholdScreen>
       children: [
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 18,
+          style: TextStyle(
+            fontSize: 18 * scale,
             fontWeight: FontWeight.w600,
             color: Colors.white,
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4 * scale),
         Text(
           subtitle,
-          style: const TextStyle(fontSize: 12, color: Colors.white70),
+          style: TextStyle(fontSize: 12 * scale, color: Colors.white70),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10 * scale),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: Colors.green.shade400,
-            // greener slider
             inactiveTrackColor: Colors.white30,
             thumbColor: Colors.white,
             overlayColor: Colors.white24,
             valueIndicatorColor: Colors.green.shade400,
-            valueIndicatorTextStyle: const TextStyle(color: Colors.white),
-            trackHeight: 6.0,
+            valueIndicatorTextStyle: TextStyle(
+              color: Colors.white,
+              fontSize: 12 * scale,
+            ),
+            trackHeight: 6.0 * scale,
           ),
           child: Slider(
             value: value,
@@ -486,19 +522,19 @@ class _ThresholdScreenState extends State<ThresholdScreen>
           children: [
             Text(
               '${min.round()}$unit',
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: Colors.white70, fontSize: 12 * scale),
             ),
             Text(
               '${value.round()}$unit',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
-                fontSize: 13,
+                fontSize: 13 * scale,
               ),
             ),
             Text(
               '${max.round()}$unit',
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: Colors.white70, fontSize: 12 * scale),
             ),
           ],
         ),

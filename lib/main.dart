@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,23 @@ import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 🔥 FULL edge‑to‑edge: remove any bottom overlay
+  SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.edgeToEdge,
+    overlays: [], // 👈 this removes the bottom navigation bar overlay entirely
+  );
+
+  // Make both bars transparent with light icons
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
 
   await Firebase.initializeApp();
   final prefs = await SharedPreferences.getInstance();
@@ -32,11 +50,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // 1. ThresholdProvider – depends only on SharedPreferences
         ChangeNotifierProvider(create: (_) => ThresholdProvider(prefs)),
-        // 2. HistoryProvider – independent (no dependencies)
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
-        // 3. SensorProvider – depends on ThresholdProvider and HistoryProvider
         ChangeNotifierProxyProvider<ThresholdProvider, SensorProvider>(
           create:
               (context) => SensorProvider(
