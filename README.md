@@ -23,4 +23,4 @@ project.
 
 ---
 
-Copyright 2026 John Moises Abadines and Irrigauge company
+Copyright 2026 John Moises Abadines and Irrigauge company school
