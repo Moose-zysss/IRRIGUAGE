@@ -37,17 +37,14 @@ class _SplashScreenState extends State<SplashScreen>
     )..addListener(() {
       setState(() {
         _progress = _controller.value;
-        // Update status message based on progress
         final index = (_progress * (_statusMessages.length - 1)).floor();
         _statusMessage =
             _statusMessages[index.clamp(0, _statusMessages.length - 1)];
       });
     });
 
-    // Start loading process
     _controller.forward().then((_) async {
       if (!mounted) return;
-      // Wait a tiny bit to show "Almost ready..." before navigating
       await Future.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
       _navigate();
@@ -87,12 +84,14 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Spacer(flex: 2),
+              // Top spacer – increased to push content down
+              const Spacer(flex: 3),
+
+              // Logo + title (centered)
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Logo
                     Container(
                       width: 160 * scale,
                       height: 160 * scale,
@@ -125,7 +124,6 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: 12),
 
-                    // App name
                     Text(
                       'Irrigauge',
                       style: TextStyle(
@@ -137,7 +135,6 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: 8),
 
-                    // Subtitle
                     Text(
                       'Smart Irrigation System',
                       style: TextStyle(
@@ -146,43 +143,48 @@ class _SplashScreenState extends State<SplashScreen>
                         fontFamily: 'Poppins',
                       ),
                     ),
-                    const SizedBox(height: 28),
-
-                    // Progress bar + status message
-                    Column(
-                      children: [
-                        // Status text
-                        Text(
-                          _statusMessage,
-                          style: TextStyle(
-                            fontSize: 14 * scale,
-                            color: Colors.white.withOpacity(0.8),
-                            fontFamily: 'Poppins',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Progress bar
-                        SizedBox(
-                          width: 200 * scale,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: _progress,
-                              minHeight: 5,
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                Colors.tealAccent,
-                              ),
-                              backgroundColor: Colors.white.withOpacity(0.2),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
-              const Spacer(flex: 3),
+
+              // Flexible spacer to push loading section down
+              const Spacer(flex: 2),
+
+              // Loading section – pushed to bottom
+              Column(
+                children: [
+                  // Progress bar
+                  SizedBox(
+                    width: 200 * scale,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: _progress,
+                        minHeight: 5,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Colors.tealAccent,
+                        ),
+                        backgroundColor: Colors.white.withOpacity(0.2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Status text – NOW BELOW the progress bar
+                  Text(
+                    _statusMessage,
+                    style: TextStyle(
+                      fontSize: 14 * scale,
+                      color: Colors.white.withOpacity(0.8),
+                      fontFamily: 'Poppins',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+
+              // Bottom spacing
+              const SizedBox(height: 32),
             ],
           ),
         ),
