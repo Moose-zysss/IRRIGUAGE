@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:irriguage/providers/connection_service.dart';
 
@@ -11,7 +12,8 @@ class ConnectionScreen extends StatefulWidget {
 }
 
 class _ConnectionScreenState extends State<ConnectionScreen> {
-  String _connectionMethod = 'bluetooth';
+  // 🔹 Remote (internet) is now the default method
+  String _connectionMethod = 'internet';
   final TextEditingController _deviceIdController = TextEditingController();
 
   bool _isScanning = false;
@@ -41,6 +43,20 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     });
   }
 
+  // ✅ Validate the device ID in Firestore
+  Future<bool> _validateDeviceInFirestore(String deviceId) async {
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('sensors')
+          .doc(deviceId);
+      final doc = await docRef.get();
+      return doc.exists;
+    } catch (e) {
+      debugPrint('❌ Firestore check error: $e');
+      return false;
+    }
+  }
+
   Future<void> _connect() async {
     final deviceId = _deviceIdController.text.trim();
     if (deviceId.isEmpty) {
@@ -48,22 +64,34 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       return;
     }
 
+    // Show loading on button
+    setState(() => _isConnecting = true);
+
+    // Check Firestore for device existence
+    final deviceExists = await _validateDeviceInFirestore(deviceId);
+    if (!deviceExists) {
+      setState(() => _isConnecting = false);
+      _showSnackBar('Device not found. Please check the ID and try again.');
+      return;
+    }
+
+    // Device exists – proceed with connection logic
     String identifier;
     if (_connectionMethod == 'bluetooth') {
       if (_selectedDevice == null) {
+        setState(() => _isConnecting = false);
         _showSnackBar('Please select a Bluetooth device');
         return;
       }
       identifier = _selectedDevice!;
     } else {
       identifier = 'Remote access via ID: $deviceId';
-      setState(() => _isConnecting = true);
-      await Future.delayed(const Duration(seconds: 1)); // simulate saving
-      setState(() => _isConnecting = false);
     }
 
     // Save connection state globally
     ConnectionService().connect(deviceId, _connectionMethod);
+
+    setState(() => _isConnecting = false);
     _showSuccessDialog(deviceId, identifier);
   }
 
@@ -102,7 +130,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   void _showSnackBar(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
     );
   }
 
@@ -115,19 +148,24 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             children: [
               const SizedBox(height: 20),
               // Header
-              const Center(
-                child: Text(
-                  'Connect Device',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Connect Device',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              // Card content
+              const SizedBox(height: 24),
+
+              // Main card
               Expanded(
                 child: Container(
                   width: double.infinity,
@@ -139,24 +177,22 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     ),
                   ),
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
+                    padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Device ID field
-                        const Text(
-                          'Device ID',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        // --- STEP 1: Device ID ---
+                        const _StepHeader(
+                          step: '1',
+                          title: 'Enter Device ID',
+                          subtitle: 'Find this on your device label',
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: _deviceIdController,
                           decoration: InputDecoration(
                             hintText: 'e.g., IRR-12345',
-                            prefixIcon: const Icon(Icons.qr_code),
+                            prefixIcon: const Icon(Icons.qr_code_2),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -166,26 +202,25 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         ),
                         const SizedBox(height: 32),
 
-                        // Connection method switcher
-                        const Text(
-                          'Connection Method',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        // --- STEP 2: Connection Method ---
+                        const _StepHeader(
+                          step: '2',
+                          title: 'Choose Connection Method',
+                          subtitle:
+                              'Remote works anywhere; Bluetooth requires local network',
                         ),
                         const SizedBox(height: 12),
                         SegmentedButton<String>(
                           segments: const [
                             ButtonSegment(
+                              value: 'internet',
+                              label: Text('Remote'),
+                              icon: Icon(Icons.cloud),
+                            ),
+                            ButtonSegment(
                               value: 'bluetooth',
                               label: Text('Bluetooth'),
                               icon: Icon(Icons.bluetooth),
-                            ),
-                            ButtonSegment(
-                              value: 'internet',
-                              label: Text('Remote'),
-                              icon: Icon(Icons.wifi),
                             ),
                           ],
                           selected: {_connectionMethod},
@@ -209,21 +244,21 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 24),
 
-                        // Dynamic content
+                        // --- STEP 3: Additional details (dynamic) ---
                         if (_connectionMethod == 'bluetooth')
                           _buildBluetoothSection()
                         else
-                          _buildInternetSection(),
+                          _buildRemoteInfo(),
 
                         const SizedBox(height: 40),
 
-                        // Connect button
+                        // --- CONNECT BUTTON ---
                         SizedBox(
                           width: double.infinity,
-                          height: 54,
-                          child: ElevatedButton(
+                          height: 56,
+                          child: ElevatedButton.icon(
                             onPressed: _isConnecting ? null : _connect,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF2E9E9E),
@@ -231,8 +266,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(28),
                               ),
+                              elevation: 4,
+                              shadowColor: const Color(
+                                0xFF2E9E9E,
+                              ).withOpacity(0.4),
                             ),
-                            child:
+                            icon:
                                 _isConnecting
                                     ? const SizedBox(
                                       width: 24,
@@ -242,13 +281,14 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                    : const Text(
-                                      'CONNECT',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                                    : const Icon(Icons.link),
+                            label: Text(
+                              _isConnecting ? 'Connecting...' : 'CONNECT',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -259,6 +299,29 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRemoteInfo() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_queue, color: Colors.green.shade700),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Remote access: Control your device from anywhere using its Device ID.\nNo local network needed.',
+              style: TextStyle(color: Colors.green.shade800, fontSize: 13),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -330,26 +393,62 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       ],
     );
   }
+}
 
-  Widget _buildInternetSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_queue, color: Colors.green.shade700),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Remote access: Control your device from anywhere using its Device ID.\nNo local network needed.',
-              style: TextStyle(color: Colors.green.shade800, fontSize: 13),
+// Reusable step header widget
+class _StepHeader extends StatelessWidget {
+  final String step;
+  final String title;
+  final String subtitle;
+
+  const _StepHeader({
+    required this.step,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: const Color(0xFF2E9E9E),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            step,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

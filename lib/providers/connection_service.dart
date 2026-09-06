@@ -1,3 +1,4 @@
+// lib/providers/connection_service.dart
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,7 +32,6 @@ class ConnectionService extends ChangeNotifier {
     _connectedDeviceId = _prefs?.getString('connectedDeviceId') ?? '';
     _connectionMethod = _prefs?.getString('connectionMethod') ?? '';
     if (_isConnected) {
-      // Notify listeners after loading
       notifyListeners();
     }
   }
