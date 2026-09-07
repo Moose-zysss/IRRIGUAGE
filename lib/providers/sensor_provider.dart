@@ -15,10 +15,10 @@ class SensorProvider extends ChangeNotifier {
   final HistoryProvider historyProvider;
 
   // Sensor values (0-100)
-  double soilMoisture1 = 55.0;
-  double soilMoisture2 = 52.0;
-  double soilMoisture3 = 58.0;
-  double humidity = 45.0;
+  double soilMoisture1 = 0.0;
+  double soilMoisture2 = 0.0;
+  double soilMoisture3 = 0.0;
+  double humidity = 0.0;
 
   // Pump states
   bool pump1Active = false;

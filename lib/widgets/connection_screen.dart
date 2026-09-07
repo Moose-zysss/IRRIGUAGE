@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:irriguage/providers/connection_service.dart';
 
@@ -12,7 +13,7 @@ class ConnectionScreen extends StatefulWidget {
 }
 
 class _ConnectionScreenState extends State<ConnectionScreen> {
-  // 🔹 Remote (internet) is now the default method
+  // Remote is the default method
   String _connectionMethod = 'internet';
   final TextEditingController _deviceIdController = TextEditingController();
 
@@ -25,6 +26,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   void dispose() {
     _deviceIdController.dispose();
     super.dispose();
+  }
+
+  // ✅ Check internet connectivity
+  Future<bool> _hasInternet() async {
+    final connectivity = Connectivity();
+    final result = await connectivity.checkConnectivity();
+    return result != ConnectivityResult.none;
   }
 
   Future<void> _startBluetoothScan() async {
@@ -44,16 +52,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   // ✅ Validate the device ID in Firestore
-  Future<bool> _validateDeviceInFirestore(String deviceId) async {
+  // Returns: 0 = not found, 1 = found, -1 = error (network)
+  Future<int> _validateDeviceInFirestore(String deviceId) async {
     try {
       final docRef = FirebaseFirestore.instance
           .collection('sensors')
           .doc(deviceId);
       final doc = await docRef.get();
-      return doc.exists;
+      return doc.exists ? 1 : 0;
     } catch (e) {
-      debugPrint('❌ Firestore check error: $e');
-      return false;
+      debugPrint('Firestore check error: $e');
+      return -1; // network or other error
     }
   }
 
@@ -64,18 +73,29 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       return;
     }
 
-    // Show loading on button
     setState(() => _isConnecting = true);
 
-    // Check Firestore for device existence
-    final deviceExists = await _validateDeviceInFirestore(deviceId);
-    if (!deviceExists) {
+    // 1. Check internet
+    final hasInternet = await _hasInternet();
+    if (!hasInternet) {
+      setState(() => _isConnecting = false);
+      _showSnackBar('No internet connection. Please check your network.');
+      return;
+    }
+
+    // 2. Validate device in Firestore
+    final validationResult = await _validateDeviceInFirestore(deviceId);
+    if (validationResult == -1) {
+      setState(() => _isConnecting = false);
+      _showSnackBar('Network error. Please try again.');
+      return;
+    } else if (validationResult == 0) {
       setState(() => _isConnecting = false);
       _showSnackBar('Device not found. Please check the ID and try again.');
       return;
     }
 
-    // Device exists – proceed with connection logic
+    // 3. Proceed with connection (device exists and we're online)
     String identifier;
     if (_connectionMethod == 'bluetooth') {
       if (_selectedDevice == null) {
@@ -119,7 +139,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               TextButton(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  Navigator.pop(context); // return to previous screen
+                  Navigator.pop(context);
                 },
                 child: const Text('OK'),
               ),
@@ -147,7 +167,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           child: Column(
             children: [
               const SizedBox(height: 20),
-              // Header
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24),
                 child: Align(
@@ -165,7 +184,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Main card
               Expanded(
                 child: Container(
                   width: double.infinity,
@@ -181,7 +199,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // --- STEP 1: Device ID ---
                         const _StepHeader(
                           step: '1',
                           title: 'Enter Device ID',
@@ -202,7 +219,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         ),
                         const SizedBox(height: 32),
 
-                        // --- STEP 2: Connection Method ---
                         const _StepHeader(
                           step: '2',
                           title: 'Choose Connection Method',
@@ -246,7 +262,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // --- STEP 3: Additional details (dynamic) ---
                         if (_connectionMethod == 'bluetooth')
                           _buildBluetoothSection()
                         else
@@ -254,7 +269,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
                         const SizedBox(height: 40),
 
-                        // --- CONNECT BUTTON ---
                         SizedBox(
                           width: double.infinity,
                           height: 56,
@@ -395,7 +409,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 }
 
-// Reusable step header widget
 class _StepHeader extends StatelessWidget {
   final String step;
   final String title;
