@@ -53,10 +53,13 @@ class SensorCard extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.2),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -82,7 +85,7 @@ class SensorCard extends StatelessWidget {
     );
   }
 
-  // Soil moisture: circular gauge with centered percentage
+  // Soil moisture: circular gauge with animated progress and percentage
   Widget _buildSoilContent(
     double value,
     int displayValue,
@@ -107,51 +110,56 @@ class SensorCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Centered circular gauge
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Transform.rotate(
-              angle: 180 * 3.14159 / 180,
-              child: SizedBox(
-                width: 70,
-                height: 70,
-                child: CircularProgressIndicator(
-                  value: value / 100,
-                  strokeWidth: 6,
-                  backgroundColor: Colors.white.withOpacity(0.2),
-                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                ),
-              ),
-            ),
-            // Percentage text – centered
-            Column(
+        // Animated circular gauge + percentage
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.0, end: value / 100),
+          duration: const Duration(milliseconds: 500),
+          builder: (context, animatedValue, child) {
+            final animatedPercent = (animatedValue * 100).toInt();
+            return Stack(
+              alignment: Alignment.center,
               children: [
-                Text(
-                  '$displayValue',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                Transform.rotate(
+                  angle: 180 * 3.14159 / 180,
+                  child: SizedBox(
+                    width: 70,
+                    height: 70,
+                    child: CircularProgressIndicator(
+                      value: animatedValue,
+                      strokeWidth: 6,
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                    ),
                   ),
                 ),
-                Text(
-                  '%',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withOpacity(0.7),
-                  ),
+                Column(
+                  children: [
+                    Text(
+                      '$animatedPercent',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      '%',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
         const SizedBox(height: 8),
-        // Status row: pump dot + status text (centered together)
+        // Status row (pump dot + status text)
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Pump indicator dot (before status)
             Container(
               width: 8,
               height: 8,
@@ -164,7 +172,7 @@ class SensorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -182,7 +190,7 @@ class SensorCard extends StatelessWidget {
     );
   }
 
-  // Humidity card – no pump indicator, horizontal bar layout
+  // Humidity card: animated horizontal bar and percentage
   Widget _buildHumidityContent(
     double value,
     int displayValue,
@@ -212,7 +220,7 @@ class SensorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -227,51 +235,59 @@ class SensorCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$displayValue',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+        // Animated percentage + progress bar
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.0, end: value / 100),
+          duration: const Duration(milliseconds: 500),
+          builder: (context, animatedValue, child) {
+            final animatedPercent = (animatedValue * 100).toInt();
+            return Row(
+              children: [
+                RichText(
+                  text: TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$animatedPercent',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      TextSpan(
+                        text: '%',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.normal,
+                          color: Colors.white.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' RH',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
                   ),
-                  TextSpan(
-                    text: '%',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.normal,
-                      color: Colors.white70,
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' RH',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.normal,
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: value / 100,
-                  backgroundColor: Colors.white.withOpacity(0.2),
-                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                  minHeight: 10,
                 ),
-              ),
-            ),
-          ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: animatedValue,
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                      minHeight: 10,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
