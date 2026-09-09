@@ -53,10 +53,13 @@ class SensorCard extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.2), // replaced
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1), // replaced
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -119,7 +122,8 @@ class SensorCard extends StatelessWidget {
                 child: CircularProgressIndicator(
                   value: value / 100,
                   strokeWidth: 6,
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  // replaced
                   valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                 ),
               ),
@@ -139,7 +143,7 @@ class SensorCard extends StatelessWidget {
                   '%',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white.withOpacity(0.7),
+                    color: Colors.white.withValues(alpha: 0.7), // replaced
                   ),
                 ),
               ],
@@ -164,7 +168,7 @@ class SensorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2), // replaced
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -212,7 +216,7 @@ class SensorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2), // replaced
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -253,7 +257,7 @@ class SensorCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.normal,
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha: 0.8), // replaced
                     ),
                   ),
                 ],
@@ -265,7 +269,8 @@ class SensorCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: value / 100,
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  // replaced
                   valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                   minHeight: 10,
                 ),
