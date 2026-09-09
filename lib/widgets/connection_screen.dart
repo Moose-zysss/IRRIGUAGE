@@ -28,7 +28,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     super.dispose();
   }
 
-  // ✅ Check internet connectivity
+  // Check internet connectivity
   Future<bool> _hasInternet() async {
     final connectivity = Connectivity();
     final result = await connectivity.checkConnectivity();
@@ -51,7 +51,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     });
   }
 
-  // ✅ Validate the device ID in Firestore
+  // Validate the device ID in Firestore
   // Returns: 0 = not found, 1 = found, -1 = error (network)
   Future<int> _validateDeviceInFirestore(String deviceId) async {
     try {

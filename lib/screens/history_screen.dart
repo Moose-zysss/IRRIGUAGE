@@ -628,109 +628,131 @@ class _HistoryScreenState extends State<HistoryScreen> {
       (i) => FlSpot(i.toDouble(), records[i].humidity),
     );
 
-    final totalPoints = records.length;
-    final int maxLabels = 5;
-    int step = (totalPoints / maxLabels).ceil();
-    step = step < 1 ? 1 : step;
+    // We want exactly 5 label positions: start, 25%, 50%, 75%, end
+    const int numLabels = 5;
+    final List<int> labelIndices = [];
+    if (records.isEmpty) {
+      labelIndices.add(0);
+    } else if (records.length <= numLabels) {
+      // Show all indices if fewer points
+      labelIndices.addAll(Iterable.generate(records.length, (i) => i));
+    } else {
+      for (int i = 0; i < numLabels; i++) {
+        final fraction = i / (numLabels - 1); // 0, 0.25, 0.5, 0.75, 1.0
+        final index = (fraction * (records.length - 1)).round();
+        labelIndices.add(index);
+      }
+    }
 
-    return LineChart(
-      LineChartData(
-        gridData: FlGridData(
-          show: true,
-          getDrawingHorizontalLine:
-              (v) => FlLine(
-                color: Colors.white.withValues(alpha: 0.15),
-                strokeWidth: 0.5,
+    return RepaintBoundary(
+      key: ValueKey('chart_${records.length}_$_listFilter'),
+      child: ClipRect(
+        clipBehavior: Clip.antiAlias,
+        child: LineChart(
+          LineChartData(
+            clipData: FlClipData.all(),
+            gridData: FlGridData(
+              show: true,
+              getDrawingHorizontalLine:
+                  (v) => FlLine(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    strokeWidth: 0.5,
+                  ),
+              getDrawingVerticalLine:
+                  (v) => FlLine(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    strokeWidth: 0.5,
+                  ),
+            ),
+            titlesData: FlTitlesData(
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 42,
+                  getTitlesWidget: (value, meta) {
+                    final idx = value.toInt();
+                    // Show label only if idx is in the fixed labelIndices list
+                    if (labelIndices.contains(idx) &&
+                        idx >= 0 &&
+                        idx < records.length) {
+                      return Transform.rotate(
+                        angle: -0.4,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, right: 4),
+                          child: Text(
+                            DateFormat('h:mm a').format(records[idx].timestamp),
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return const Text('');
+                  },
+                ),
               ),
-          getDrawingVerticalLine:
-              (v) => FlLine(
-                color: Colors.white.withValues(alpha: 0.15),
-                strokeWidth: 0.5,
-              ),
-        ),
-        titlesData: FlTitlesData(
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 42,
-              getTitlesWidget: (value, meta) {
-                final idx = value.toInt();
-                if (idx % step == 0 && idx >= 0 && idx < records.length) {
-                  return Transform.rotate(
-                    angle: -0.4,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8, right: 4),
-                      child: Text(
-                        DateFormat('h:mm a').format(records[idx].timestamp),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  interval: 25,
+                  getTitlesWidget:
+                      (value, meta) => Text(
+                        '${value.toInt()}%',
                         style: const TextStyle(
-                          fontSize: 9,
                           color: Colors.white70,
+                          fontSize: 9,
                         ),
                       ),
-                    ),
-                  );
-                }
-                return const Text('');
-              },
+                  reservedSize: 30,
+                ),
+              ),
+              topTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
+              rightTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
             ),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              interval: 25,
-              getTitlesWidget:
-                  (value, meta) => Text(
-                    '${value.toInt()}%',
-                    style: const TextStyle(color: Colors.white70, fontSize: 9),
-                  ),
-              reservedSize: 30,
-            ),
-          ),
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-        ),
-        borderData: FlBorderData(show: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: moistureSpots,
-            isCurved: true,
-            barWidth: 2.5,
-            color: _moistureColor,
-            belowBarData: BarAreaData(
-              show: true,
-              color: _moistureColor.withValues(alpha: 0.2),
-            ),
-            dotData: const FlDotData(show: false),
-          ),
-          LineChartBarData(
-            spots: humiditySpots,
-            isCurved: true,
-            barWidth: 2.5,
-            color: _humidityColor,
-            belowBarData: BarAreaData(show: false),
-            dotData: const FlDotData(show: false),
-          ),
-        ],
-        minY: 0,
-        maxY: 100,
-        lineTouchData: LineTouchData(
-          enabled: true,
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (spot) => Colors.white.withValues(alpha: 0.9),
-            getTooltipItems: (touchedSpots) {
-              if (touchedSpots.isEmpty) return [];
-              final index = touchedSpots.first.x.toInt();
-              if (index < 0 || index >= records.length) return [];
-              final record = records[index];
-              final tooltipText =
-                  'Moisture: ${record.averageMoisture.toStringAsFixed(1)}%\nHumidity: ${record.humidity.toStringAsFixed(1)}%';
-              return touchedSpots
-                  .map(
-                    (spot) => LineTooltipItem(
+            borderData: FlBorderData(show: false),
+            lineBarsData: [
+              LineChartBarData(
+                spots: moistureSpots,
+                isCurved: true,
+                barWidth: 2.5,
+                color: _moistureColor,
+                belowBarData: BarAreaData(
+                  show: true,
+                  color: _moistureColor.withValues(alpha: 0.2),
+                ),
+                dotData: const FlDotData(show: false),
+              ),
+              LineChartBarData(
+                spots: humiditySpots,
+                isCurved: true,
+                barWidth: 2.5,
+                color: _humidityColor,
+                belowBarData: BarAreaData(show: false),
+                dotData: const FlDotData(show: false),
+              ),
+            ],
+            minY: 0,
+            maxY: 100,
+            lineTouchData: LineTouchData(
+              enabled: true,
+              touchSpotThreshold: 20.0,
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipColor: (spot) => Colors.white.withValues(alpha: 0.9),
+                getTooltipItems: (touchedSpots) {
+                  if (touchedSpots.isEmpty) return [];
+                  final index = touchedSpots.first.x.toInt();
+                  if (index < 0 || index >= records.length) return [];
+                  final record = records[index];
+                  final tooltipText =
+                      'Moisture: ${record.averageMoisture.toStringAsFixed(1)}%\nHumidity: ${record.humidity.toStringAsFixed(1)}%';
+                  return [
+                    LineTooltipItem(
                       tooltipText,
                       const TextStyle(
                         color: Color(0xFF1A3A3A),
@@ -738,11 +760,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         fontSize: 12,
                       ),
                     ),
-                  )
-                  .toList();
-            },
-            fitInsideHorizontally: true,
-            fitInsideVertically: true,
+                  ];
+                },
+                fitInsideHorizontally: true,
+                fitInsideVertically: true,
+              ),
+            ),
           ),
         ),
       ),
