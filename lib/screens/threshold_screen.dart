@@ -497,11 +497,11 @@ class _ThresholdScreenState extends State<ThresholdScreen>
         SizedBox(height: 10 * scale),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: Colors.green.shade400,
+            activeTrackColor: Colors.orange.shade400,
             inactiveTrackColor: Colors.white30,
             thumbColor: Colors.white,
             overlayColor: Colors.white24,
-            valueIndicatorColor: Colors.green.shade400,
+            valueIndicatorColor: Colors.orange.shade400,
             valueIndicatorTextStyle: TextStyle(
               color: Colors.white,
               fontSize: 12 * scale,

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,19 +10,23 @@ import 'providers/connection_service.dart';
 import 'providers/history_provider.dart';
 import 'providers/sensor_provider.dart';
 import 'providers/threshold_provider.dart';
+import 'screens/dashboard_screens.dart';
+import 'screens/history_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/threshold_screen.dart';
 import 'services/notification_service.dart';
+import 'widgets/connection_aware.dart';
+import 'widgets/connection_screen.dart';
+
+// 👇 Global key for ScaffoldMessenger (must be defined before use)
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 🔥 FULL edge‑to‑edge: remove any bottom overlay
-  SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.edgeToEdge,
-    overlays: [], // 👈 this removes the bottom navigation bar overlay entirely
-  );
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
 
-  // Make both bars transparent with light icons
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -68,14 +73,30 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        // 👈 attach the global key
         debugShowCheckedModeBanner: false,
-        title: 'Irrigauge',
+        title: 'Irriguage',
         theme: ThemeData(
           fontFamily: 'Poppins',
           scaffoldBackgroundColor: Colors.transparent,
           primarySwatch: Colors.teal,
         ),
-        home: const SplashScreen(),
+        // 👇 Wrap the home with ConnectionAwareWidget, passing the key
+        home: ConnectionAwareWidget(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          child: const SplashScreen(),
+        ),
+        routes: {
+          '/home': (context) {
+            final user = FirebaseAuth.instance.currentUser;
+            assert(user != null, 'No user logged in');
+            return DashboardScreen(user: user!);
+          },
+          '/history': (context) => const HistoryScreen(),
+          '/threshold': (context) => const ThresholdScreen(),
+          '/connection': (context) => const ConnectionScreen(),
+        },
       ),
     );
   }
