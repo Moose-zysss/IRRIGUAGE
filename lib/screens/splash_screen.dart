@@ -21,7 +21,7 @@ class _SplashScreenState extends State<SplashScreen>
   bool _isLoadingComplete = false;
 
   final List<String> _statusMessages = [
-    'Connecting to Firebase...',
+    'Connecting to database...',
     'Checking user credentials...',
     'Loading your profile...',
     'Preparing dashboard...',
