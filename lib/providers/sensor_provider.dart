@@ -1,4 +1,5 @@
 // lib/providers/sensor_provider.dart
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,207 +15,479 @@ class SensorProvider extends ChangeNotifier {
   final ThresholdProvider thresholdProvider;
   final HistoryProvider historyProvider;
 
-  // Sensor values (0-100) – initialised to 0, will be overwritten by Firestore
+  // ============================================================
+  // SENSOR VALUES
+  // ============================================================
+
   double soilMoisture1 = 0.0;
   double soilMoisture2 = 0.0;
   double soilMoisture3 = 0.0;
   double humidity = 0.0;
 
-  // Pump states
+  // ============================================================
+  // ACTUAL PUMP STATES
+  //
+  // These are READ FROM:
+  // sensors/{deviceId}
+  //
+  // pump1_active
+  // pump2_active
+  // pump3_active
+  // ============================================================
+
   bool pump1Active = false;
   bool pump2Active = false;
   bool pump3Active = false;
 
-  // Indicates whether we are currently connected to Firestore and receiving data
-  bool isConnected = false;
+  // ============================================================
+  // CONNECTION
+  // ============================================================
 
-  // Tracks whether we have ever successfully received data (to avoid showing the
-  // disconnected dialog on app start before any connection attempt)
+  bool isConnected = false;
   bool _hasEverConnected = false;
 
   bool get hasEverConnected => _hasEverConnected;
 
-  double get averageMoisture =>
-      (soilMoisture1 + soilMoisture2 + soilMoisture3) / 3;
   DateTime lastUpdated = DateTime.now();
 
-  // Firestore subscription
-  StreamSubscription<DocumentSnapshot>? _firestoreSubscription;
+  // ============================================================
+  // CALCULATED SENSOR INFORMATION
+  // ============================================================
 
-  // Notification tracking
+  double get averageMoisture =>
+      (soilMoisture1 + soilMoisture2 + soilMoisture3) / 3;
+
+  bool get anyPumpActive =>
+      pump1Active || pump2Active || pump3Active;
+
+  // ============================================================
+  // FIRESTORE
+  // ============================================================
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _firestoreSubscription;
+
+  // ============================================================
+  // NOTIFICATION
+  // ============================================================
+
   String? _lastNotificationDate;
-  final NotificationService _notificationService = NotificationService();
+
+  final NotificationService _notificationService =
+  NotificationService();
 
   SensorProvider({
     required this.thresholdProvider,
     required this.historyProvider,
   }) {
-    // Listen to connection changes
-    ConnectionService().addListener(_onConnectionChanged);
-    _onConnectionChanged(); // initial check
+    ConnectionService().addListener(
+      _onConnectionChanged,
+    );
+
     _initNotificationTracker();
+
+    _onConnectionChanged();
   }
 
-  // ========== CONNECTION CHANGE HANDLER ==========
-  void _onConnectionChanged() {
-    final isConnectedNow = ConnectionService().isConnected;
-    final deviceId = ConnectionService().connectedDeviceId;
+  // ============================================================
+  // CONNECTION CHANGE
+  // ============================================================
 
-    if (isConnectedNow && deviceId.isNotEmpty) {
+  void _onConnectionChanged() {
+    final connectionService = ConnectionService();
+
+    final connected = connectionService.isConnected;
+    final deviceId = connectionService.connectedDeviceId;
+
+    if (connected && deviceId.isNotEmpty) {
       _startFirestoreListener(deviceId);
     } else {
       _stopFirestoreListener();
-      // No simulation – just mark as disconnected
-      isConnected = false;
-      notifyListeners();
+
+      if (isConnected) {
+        isConnected = false;
+        notifyListeners();
+      } else {
+        isConnected = false;
+      }
     }
   }
 
-  // ========== FIRESTORE LISTENER ==========
+  // ============================================================
+  // FIRESTORE LISTENER
+  //
+  // READS ONLY SENSOR DATA FROM:
+  //
+  // sensors/{deviceId}
+  //
+  // Settings such as duration, thresholdPercentage,
+  // and irrigationMode are NOT read here.
+  // ============================================================
+
   void _startFirestoreListener(String deviceId) {
-    _stopFirestoreListener(); // cancel any existing listener
+    _stopFirestoreListener();
 
     final docRef = FirebaseFirestore.instance
         .collection('sensors')
         .doc(deviceId);
 
-    // 1) Fetch once to get the last reading immediately (optional)
-    docRef
-        .get()
-        .then((snapshot) {
-          if (snapshot.exists) {
-            _updateFromSnapshot(snapshot);
-          }
-        })
-        .catchError((e) {
-          debugPrint('Initial fetch error: $e');
-          // Even if initial fetch fails, the stream may still work – we don't disconnect yet.
-        });
-
-    // 2) Listen for real‑time updates
     _firestoreSubscription = docRef.snapshots().listen(
-      (snapshot) {
-        if (snapshot.exists) {
-          _updateFromSnapshot(snapshot);
-          // Mark as connected only after receiving at least one valid snapshot
-          if (!isConnected) {
-            isConnected = true;
+          (snapshot) {
+        if (!snapshot.exists) {
+          debugPrint(
+            'Sensor document does not exist: '
+                'sensors/$deviceId',
+          );
+
+          if (isConnected) {
+            isConnected = false;
             notifyListeners();
           }
-        } else {
-          // Document doesn't exist – maybe handle this case
-          isConnected = false;
+
+          return;
+        }
+
+        final data = snapshot.data();
+
+        if (data == null) {
+          return;
+        }
+
+        _updateFromSnapshot(data);
+
+        if (!isConnected) {
+          isConnected = true;
+          _hasEverConnected = true;
           notifyListeners();
         }
       },
-      onError: (e) {
-        debugPrint('Firestore listener error: $e');
+      onError: (error) {
+        debugPrint(
+          'Firestore sensor listener error: $error',
+        );
+
         _stopFirestoreListener();
+
         isConnected = false;
         notifyListeners();
       },
     );
+
+    debugPrint(
+      'Listening to sensors/$deviceId',
+    );
   }
+
+  // ============================================================
+  // STOP FIRESTORE LISTENER
+  // ============================================================
 
   void _stopFirestoreListener() {
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
+
     isConnected = false;
-    // Do NOT clear sensor values – keep the last known ones.
-    // Do NOT reset _hasEverConnected – it stays true once set.
+
+    // Keep last known sensor values.
+    // Pump values are reset because the app no longer has
+    // current confirmation of the physical pump state.
+    pump1Active = false;
+    pump2Active = false;
+    pump3Active = false;
   }
 
-  // ========== COMMON UPDATE LOGIC ==========
-  void _updateFromSnapshot(DocumentSnapshot snapshot) {
-    // Mark that we have successfully received data at least once
-    if (!_hasEverConnected) {
-      _hasEverConnected = true;
-      // No notify needed for this flag alone – UI will react to isConnected.
+  // ============================================================
+  // UPDATE SENSOR DATA
+  // ============================================================
+
+  void _updateFromSnapshot(Map<String, dynamic> data,) {
+    final newMoisture1 =
+    _parseDouble(data['sensor1_moisture']);
+
+    final newMoisture2 =
+    _parseDouble(data['sensor2_moisture']);
+
+    final newMoisture3 =
+    _parseDouble(data['sensor3_moisture']);
+
+    final newHumidity =
+    _parseDouble(data['humidity']);
+
+    // ==========================================================
+    // ACTUAL PUMP STATUS FROM FIRESTORE
+    // ==========================================================
+    //
+    // Confirmed field:
+    //
+    // pump1_active
+    //
+    // Optional:
+    //
+    // pump2_active
+    // pump3_active
+    //
+    // These are NOT calculated from soil moisture.
+    // ==========================================================
+
+    final newPump1 =
+    _parseBool(data['pump1_active']);
+
+    final newPump2 =
+    _parseBool(data['pump2_active']);
+
+    final newPump3 =
+    _parseBool(data['pump3_active']);
+
+    final sensorChanged =
+        soilMoisture1 != newMoisture1 ||
+            soilMoisture2 != newMoisture2 ||
+            soilMoisture3 != newMoisture3 ||
+            humidity != newHumidity;
+
+    final pumpChanged =
+        pump1Active != newPump1 ||
+            pump2Active != newPump2 ||
+            pump3Active != newPump3;
+
+    // Nothing changed.
+    if (!sensorChanged && !pumpChanged) {
+      return;
     }
 
-    final data = snapshot.data() as Map<String, dynamic>;
-    final newMoisture1 = (data['sensor1_moisture'] ?? 0).toDouble();
-    final newMoisture2 = (data['sensor2_moisture'] ?? 0).toDouble();
-    final newMoisture3 = (data['sensor3_moisture'] ?? 0).toDouble();
-    final newHumidity = (data['humidity'] ?? 0).toDouble();
+    // Save previous pump states before updating.
+    final previousPump1 = pump1Active;
+    final previousPump2 = pump2Active;
+    final previousPump3 = pump3Active;
 
-    // Avoid duplicate history entries if values haven't changed
-    if (newMoisture1 != soilMoisture1 ||
-        newMoisture2 != soilMoisture2 ||
-        newMoisture3 != soilMoisture3 ||
-        newHumidity != humidity) {
-      soilMoisture1 = newMoisture1;
-      soilMoisture2 = newMoisture2;
-      soilMoisture3 = newMoisture3;
-      humidity = newHumidity;
+    // ==========================================================
+    // UPDATE SENSOR VALUES
+    // ==========================================================
 
-      _updatePumpStates();
-      lastUpdated = DateTime.now();
-      notifyListeners();
+    soilMoisture1 = newMoisture1;
+    soilMoisture2 = newMoisture2;
+    soilMoisture3 = newMoisture3;
+    humidity = newHumidity;
+
+    // ==========================================================
+    // UPDATE ACTUAL PUMP VALUES
+    // ==========================================================
+
+    pump1Active = newPump1;
+    pump2Active = newPump2;
+    pump3Active = newPump3;
+
+    lastUpdated = DateTime.now();
+
+    _hasEverConnected = true;
+
+    // ==========================================================
+    // HISTORY
+    // ==========================================================
+
+    if (sensorChanged || pumpChanged) {
       _addHistoryRecord();
-      _checkAndNotifyFirstPumpOfDay();
     }
+
+    // ==========================================================
+    // NOTIFICATION
+    // ==========================================================
+
+    if (pumpChanged) {
+      _checkPumpNotifications(
+        previousPump1: previousPump1,
+        previousPump2: previousPump2,
+        previousPump3: previousPump3,
+      );
+    }
+
+    notifyListeners();
   }
 
-  void _updatePumpStates() {
-    final shouldPumpBeActive =
-        averageMoisture < thresholdProvider.irrigationThreshold;
-    pump1Active = shouldPumpBeActive;
-    pump2Active = shouldPumpBeActive;
-    pump3Active = shouldPumpBeActive;
+  // ============================================================
+  // DOUBLE PARSER
+  // ============================================================
+
+  double _parseDouble(dynamic value) {
+    if (value == null) {
+      return 0.0;
+    }
+
+    if (value is num) {
+      return value.toDouble();
+    }
+
+    if (value is String) {
+      return double.tryParse(value) ?? 0.0;
+    }
+
+    return 0.0;
   }
+
+  // ============================================================
+  // BOOLEAN PARSER
+  // ============================================================
+
+  bool _parseBool(dynamic value) {
+    if (value == null) {
+      return false;
+    }
+
+    if (value is bool) {
+      return value;
+    }
+
+    if (value is num) {
+      return value != 0;
+    }
+
+    if (value is String) {
+      final normalized =
+      value.trim().toLowerCase();
+
+      return normalized == 'true' ||
+          normalized == '1' ||
+          normalized == 'on' ||
+          normalized == 'active' ||
+          normalized == 'yes';
+    }
+
+    return false;
+  }
+
+  // ============================================================
+  // HISTORY
+  // ============================================================
 
   void _addHistoryRecord() {
     final record = MoistureRecord(
       timestamp: DateTime.now(),
       averageMoisture: averageMoisture,
       humidity: humidity,
-      pumpActive: pump1Active,
+      pumpActive: anyPumpActive,
     );
+
     historyProvider.addRecord(record);
   }
 
-  // ========== NOTIFICATIONS ==========
+  // ============================================================
+  // NOTIFICATION TRACKER
+  // ============================================================
+
   Future<void> _initNotificationTracker() async {
-    final prefs = await SharedPreferences.getInstance();
-    _lastNotificationDate = prefs.getString('lastPumpNotificationDate') ?? '';
+    try {
+      final prefs =
+      await SharedPreferences.getInstance();
+
+      _lastNotificationDate =
+          prefs.getString(
+            'lastPumpNotificationDate',
+          ) ??
+              '';
+    } catch (e) {
+      debugPrint(
+        'Notification initialization error: $e',
+      );
+    }
   }
 
-  Future<void> _checkAndNotifyFirstPumpOfDay() async {
-    final anyPumpActive = pump1Active || pump2Active || pump3Active;
-    if (!anyPumpActive) return;
+  // ============================================================
+  // PUMP NOTIFICATION
+  // ============================================================
 
-    final today = DateTime.now().toLocal().toString().substring(0, 10);
-    if (_lastNotificationDate == today) return;
+  Future<void> _checkPumpNotifications({
+    required bool previousPump1,
+    required bool previousPump2,
+    required bool previousPump3,
+  }) async {
+    final anyPumpJustActivated =
+        (!previousPump1 && pump1Active) ||
+            (!previousPump2 && pump2Active) ||
+            (!previousPump3 && pump3Active);
 
-    await _notificationService.showPumpActivationNotification();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('lastPumpNotificationDate', today);
-    _lastNotificationDate = today;
+    if (!anyPumpJustActivated) {
+      return;
+    }
+
+    final today =
+    DateTime.now()
+        .toLocal()
+        .toString()
+        .substring(0, 10);
+
+    if (_lastNotificationDate == today) {
+      return;
+    }
+
+    try {
+      await _notificationService
+          .showPumpActivationNotification();
+
+      final prefs =
+      await SharedPreferences.getInstance();
+
+      await prefs.setString(
+        'lastPumpNotificationDate',
+        today,
+      );
+
+      _lastNotificationDate = today;
+    } catch (e) {
+      debugPrint(
+        'Pump notification error: $e',
+      );
+    }
   }
 
-  // ========== MANUAL OVERRIDE (optional, keep if needed) ==========
-  void updateSensorManually(int sensorIndex, double newValue) {
+  // ============================================================
+  // MANUAL SENSOR TESTING
+  //
+  // IMPORTANT:
+  // Changing sensor values here does NOT change pump status.
+  //
+  // Pump status always comes from Firestore.
+  // ============================================================
+
+  void updateSensorManually(int sensorIndex,
+      double newValue,) {
+    final value =
+    newValue.clamp(0.0, 100.0);
+
     switch (sensorIndex) {
       case 1:
-        soilMoisture1 = newValue.clamp(0, 100);
+        soilMoisture1 = value;
         break;
+
       case 2:
-        soilMoisture2 = newValue.clamp(0, 100);
+        soilMoisture2 = value;
         break;
+
       case 3:
-        soilMoisture3 = newValue.clamp(0, 100);
+        soilMoisture3 = value;
         break;
+
+      default:
+        return;
     }
-    _updatePumpStates();
+
+    lastUpdated = DateTime.now();
+
     notifyListeners();
-    _addHistoryRecord(); // optional: record manual changes
+
+    _addHistoryRecord();
   }
+
+  // ============================================================
+  // DISPOSE
+  // ============================================================
 
   @override
   void dispose() {
     _stopFirestoreListener();
-    ConnectionService().removeListener(_onConnectionChanged);
+
+    ConnectionService().removeListener(
+      _onConnectionChanged,
+    );
+
     super.dispose();
   }
 }

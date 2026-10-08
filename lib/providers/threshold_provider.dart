@@ -1,12 +1,18 @@
+// lib/providers/threshold_provider.dart
+
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'connection_service.dart';
+
 class CustomPreset {
   final String name;
-  final int threshold; // irrigation threshold (%)
-  final int duration; // pump duration (seconds)
+  final int threshold;
+  final int duration;
 
   CustomPreset({
     required this.name,
@@ -14,103 +20,650 @@ class CustomPreset {
     required this.duration,
   });
 
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'threshold': threshold,
-    'duration': duration,
-  };
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'threshold': threshold,
+      'duration': duration,
+    };
+  }
 
-  factory CustomPreset.fromJson(Map<String, dynamic> json) => CustomPreset(
-    name: json['name'],
-    threshold: json['threshold'],
-    duration: json['duration'],
-  );
+  factory CustomPreset.fromJson(Map<String, dynamic> json,) {
+    return CustomPreset(
+      name: json['name']?.toString() ?? '',
+      threshold:
+      (json['threshold'] as num?)?.toInt() ?? 45,
+      duration:
+      (json['duration'] as num?)?.toInt() ?? 30,
+    );
+  }
 }
 
 class ThresholdProvider extends ChangeNotifier {
-  static const String _irrigationKey = 'irrigation_threshold';
-  static const String _pumpDurationKey = 'pump_duration_seconds';
-  static const String _customPresetsKey = 'custom_presets';
+  // ============================================================
+  // LOCAL STORAGE KEYS
+  // ============================================================
+
+  static const String _irrigationKey =
+      'irrigation_threshold';
+
+  static const String _pumpDurationKey =
+      'pump_duration_seconds';
+
+  static const String _irrigationModeKey =
+      'irrigation_mode';
+
+  static const String _customPresetsKey =
+      'custom_presets';
+
+  // ============================================================
+  // FIRESTORE FIELD NAMES
+  // ============================================================
+
+  static const String durationField =
+      'duration';
+
+  static const String thresholdPercentageField =
+      'thresholdPercentage';
+
+  static const String irrigationModeField =
+      'irrigationMode';
+
+  // ============================================================
+  // DEFAULT VALUES
+  // ============================================================
+
+  static const double defaultThreshold = 45.0;
+  static const int defaultDuration = 30;
+  static const String defaultMode = 'auto';
+
+  // ============================================================
+  // VALUES
+  // ============================================================
 
   final SharedPreferences _prefs;
-  double _irrigationThreshold = 45.0;
-  int _pumpDuration = 30;
+
+  double _irrigationThreshold =
+      defaultThreshold;
+
+  int _pumpDuration =
+      defaultDuration;
+
+  String _irrigationMode =
+      defaultMode;
+
   List<CustomPreset> _customPresets = [];
 
+  // ============================================================
+  // FIRESTORE
+  // ============================================================
+
+  StreamSubscription<
+      DocumentSnapshot<Map<String, dynamic>>>?
+  _firestoreSubscription;
+
+  String? _listeningDeviceId;
+
   ThresholdProvider(this._prefs) {
-    _loadThresholds();
+    _loadLocalSettings();
     _loadCustomPresets();
+
+    ConnectionService().addListener(
+      _onConnectionChanged,
+    );
+
+    _onConnectionChanged();
   }
 
-  void _loadThresholds() {
-    _irrigationThreshold = _prefs.getDouble(_irrigationKey) ?? 45.0;
-    _pumpDuration = _prefs.getInt(_pumpDurationKey) ?? 30;
-    if (_pumpDuration < 0) _pumpDuration = 0;
-    if (_pumpDuration > 180) _pumpDuration = 180;
-    notifyListeners();
+  // ============================================================
+  // LOCAL SETTINGS
+  // ============================================================
+
+  void _loadLocalSettings() {
+    _irrigationThreshold =
+        _prefs.getDouble(
+          _irrigationKey,
+        ) ??
+            defaultThreshold;
+
+    _pumpDuration =
+        _prefs.getInt(
+          _pumpDurationKey,
+        ) ??
+            defaultDuration;
+
+    _irrigationMode =
+        _prefs.getString(
+          _irrigationModeKey,
+        ) ??
+            defaultMode;
+
+    // Safety limits.
+    _irrigationThreshold =
+        _irrigationThreshold.clamp(0.0, 100.0);
+
+    _pumpDuration =
+        _pumpDuration.clamp(0, 180);
+
+    _irrigationMode =
+        _normalizeMode(_irrigationMode);
   }
+
+  // ============================================================
+  // CUSTOM PRESETS
+  // ============================================================
 
   void _loadCustomPresets() {
-    final String? stored = _prefs.getString(_customPresetsKey);
-    if (stored != null) {
-      try {
-        final List<dynamic> list = jsonDecode(stored);
-        _customPresets = list.map((e) => CustomPreset.fromJson(e)).toList();
-      } catch (_) {
-        _customPresets = [];
-      }
-    } else {
+    final stored =
+    _prefs.getString(
+      _customPresetsKey,
+    );
+
+    if (stored == null) {
+      _customPresets = [];
+      return;
+    }
+
+    try {
+      final List<dynamic> list =
+      jsonDecode(stored);
+
+      _customPresets =
+          list
+              .map(
+                (item) =>
+                CustomPreset.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+          )
+              .toList();
+    } catch (e) {
+      debugPrint(
+        'Failed to load custom presets: $e',
+      );
+
       _customPresets = [];
     }
-    notifyListeners();
   }
 
   void _saveCustomPresets() {
-    final String json = jsonEncode(
-      _customPresets.map((e) => e.toJson()).toList(),
+    final json = jsonEncode(
+      _customPresets
+          .map((preset) => preset.toJson())
+          .toList(),
     );
-    _prefs.setString(_customPresetsKey, json);
+
+    _prefs.setString(
+      _customPresetsKey,
+      json,
+    );
   }
 
-  double get irrigationThreshold => _irrigationThreshold;
+  // ============================================================
+  // GETTERS
+  // ============================================================
 
-  int get pumpDuration => _pumpDuration;
+  double get irrigationThreshold =>
+      _irrigationThreshold;
+
+  int get pumpDuration =>
+      _pumpDuration;
+
+  String get irrigationMode =>
+      _irrigationMode;
+
+  bool get isAutoMode =>
+      _irrigationMode == 'auto';
+
+  bool get isManualMode =>
+      _irrigationMode == 'manual';
+
+  List<CustomPreset> get customPresets =>
+      List.unmodifiable(_customPresets);
+
+  // ============================================================
+  // THRESHOLD SETTER
+  // ============================================================
 
   set irrigationThreshold(double value) {
-    if (_irrigationThreshold != value) {
-      _irrigationThreshold = value;
-      _prefs.setDouble(_irrigationKey, value);
-      notifyListeners();
+    final clamped =
+    value.clamp(0.0, 100.0);
+
+    if (_irrigationThreshold == clamped) {
+      return;
     }
-  }
 
-  set pumpDuration(int value) {
-    final clamped = value.clamp(0, 180);
-    if (_pumpDuration != clamped) {
-      _pumpDuration = clamped;
-      _prefs.setInt(_pumpDurationKey, clamped);
-      notifyListeners();
-    }
-  }
+    _irrigationThreshold = clamped;
 
-  void resetToDefaults() {
-    irrigationThreshold = 45.0;
-    pumpDuration = 30;
-  }
+    _prefs.setDouble(
+      _irrigationKey,
+      _irrigationThreshold,
+    );
 
-  List<CustomPreset> get customPresets => List.unmodifiable(_customPresets);
-
-  void addCustomPreset(CustomPreset preset) {
-    _customPresets.add(preset);
-    _saveCustomPresets();
     notifyListeners();
   }
 
-  void removeCustomPreset(int index) {
-    if (index >= 0 && index < _customPresets.length) {
-      _customPresets.removeAt(index);
-      _saveCustomPresets();
+  // ============================================================
+  // DURATION SETTER
+  // ============================================================
+
+  set pumpDuration(int value) {
+    final clamped =
+    value.clamp(0, 180);
+
+    if (_pumpDuration == clamped) {
+      return;
+    }
+
+    _pumpDuration = clamped;
+
+    _prefs.setInt(
+      _pumpDurationKey,
+      _pumpDuration,
+    );
+
+    notifyListeners();
+  }
+
+  // ============================================================
+  // IRRIGATION MODE
+  // ============================================================
+
+  void setIrrigationMode(String mode, {
+    bool syncToFirestore = true,
+  }) {
+    final normalized =
+    _normalizeMode(mode);
+
+    if (_irrigationMode == normalized) {
+      if (syncToFirestore) {
+        syncSettingsToFirestore();
+      }
+
+      return;
+    }
+
+    _irrigationMode = normalized;
+
+    _prefs.setString(
+      _irrigationModeKey,
+      _irrigationMode,
+    );
+
+    notifyListeners();
+
+    if (syncToFirestore) {
+      syncSettingsToFirestore();
+    }
+  }
+
+  // ============================================================
+  // TOGGLE AUTO / MANUAL
+  // ============================================================
+
+  void toggleIrrigationMode() {
+    if (isAutoMode) {
+      setIrrigationMode('manual');
+    } else {
+      setIrrigationMode('auto');
+    }
+  }
+
+  // ============================================================
+  // NORMALIZE MODE
+  // ============================================================
+
+  String _normalizeMode(String mode) {
+    final normalized =
+    mode.trim().toLowerCase();
+
+    if (normalized == 'manual') {
+      return 'manual';
+    }
+
+    return 'auto';
+  }
+
+  // ============================================================
+  // CONNECTION CHANGE
+  // ============================================================
+
+  void _onConnectionChanged() {
+    final connection =
+    ConnectionService();
+
+    final connected =
+        connection.isConnected;
+
+    final deviceId =
+        connection.connectedDeviceId;
+
+    if (connected &&
+        deviceId.isNotEmpty) {
+      _startFirestoreListener(
+        deviceId,
+      );
+    } else {
+      _stopFirestoreListener();
+    }
+  }
+
+  // ============================================================
+  // FIRESTORE LISTENER
+  //
+  // READS:
+  //
+  // threshold/{deviceId}
+  //
+  // ============================================================
+
+  void _startFirestoreListener(String deviceId,) {
+    if (_listeningDeviceId == deviceId &&
+        _firestoreSubscription != null) {
+      return;
+    }
+
+    _stopFirestoreListener();
+
+    _listeningDeviceId = deviceId;
+
+    final docRef = FirebaseFirestore
+        .instance
+        .collection('threshold')
+        .doc(deviceId);
+
+    _firestoreSubscription =
+        docRef.snapshots().listen(
+              (snapshot) {
+            if (!snapshot.exists) {
+              debugPrint(
+                'Threshold document does not exist: '
+                    'threshold/$deviceId',
+              );
+              return;
+            }
+
+            final data =
+            snapshot.data();
+
+            if (data == null) {
+              return;
+            }
+
+            _updateFromFirestore(
+              data,
+            );
+          },
+          onError: (error) {
+            debugPrint(
+              'Firestore threshold listener error: '
+                  '$error',
+            );
+          },
+        );
+
+    debugPrint(
+      'Listening to threshold/$deviceId',
+    );
+  }
+
+  // ============================================================
+  // UPDATE FROM FIRESTORE
+  // ============================================================
+
+  void _updateFromFirestore(Map<String, dynamic> data,) {
+    bool changed = false;
+
+    // ------------------------------------------------------------
+    // thresholdPercentage
+    // ------------------------------------------------------------
+
+    if (data.containsKey(
+      thresholdPercentageField,
+    )) {
+      final value =
+      _parseInt(
+        data[thresholdPercentageField],
+      );
+
+      final clamped =
+      value.clamp(0, 100);
+
+      if (_irrigationThreshold !=
+          clamped.toDouble()) {
+        _irrigationThreshold =
+            clamped.toDouble();
+
+        _prefs.setDouble(
+          _irrigationKey,
+          _irrigationThreshold,
+        );
+
+        changed = true;
+      }
+    }
+
+    // ------------------------------------------------------------
+    // duration
+    // ------------------------------------------------------------
+
+    if (data.containsKey(
+      durationField,
+    )) {
+      final value =
+      _parseInt(
+        data[durationField],
+      );
+
+      final clamped =
+      value.clamp(0, 180);
+
+      if (_pumpDuration != clamped) {
+        _pumpDuration = clamped;
+
+        _prefs.setInt(
+          _pumpDurationKey,
+          _pumpDuration,
+        );
+
+        changed = true;
+      }
+    }
+
+    // ------------------------------------------------------------
+    // irrigationMode
+    // ------------------------------------------------------------
+
+    if (data.containsKey(
+      irrigationModeField,
+    )) {
+      final mode =
+      _normalizeMode(
+        data[irrigationModeField]
+            ?.toString() ??
+            defaultMode,
+      );
+
+      if (_irrigationMode != mode) {
+        _irrigationMode = mode;
+
+        _prefs.setString(
+          _irrigationModeKey,
+          _irrigationMode,
+        );
+
+        changed = true;
+      }
+    }
+
+    if (changed) {
       notifyListeners();
     }
+  }
+
+  // ============================================================
+  // SYNC SETTINGS TO FIRESTORE
+  //
+  // WRITES TO:
+  //
+  // threshold/{deviceId}
+  //
+  // ============================================================
+
+  Future<void> syncSettingsToFirestore() async {
+    final connection =
+    ConnectionService();
+
+    final deviceId =
+        connection.connectedDeviceId;
+
+    if (!connection.isConnected ||
+        deviceId.isEmpty) {
+      debugPrint(
+        'Cannot sync threshold settings: '
+            'no connected device.',
+      );
+
+      return;
+    }
+
+    try {
+      await FirebaseFirestore
+          .instance
+          .collection('thresholds')
+          .doc(deviceId)
+          .set(
+        {
+          durationField:
+          _pumpDuration,
+
+          thresholdPercentageField:
+          _irrigationThreshold.round(),
+
+          irrigationModeField:
+          _irrigationMode,
+        },
+        SetOptions(merge: true),
+      );
+
+      debugPrint(
+        'Threshold settings synced to '
+            'threshold/$deviceId',
+      );
+    } catch (e) {
+      debugPrint(
+        'Failed to sync threshold settings: $e',
+      );
+    }
+  }
+
+  // ============================================================
+  // RESET
+  // ============================================================
+
+  Future<void> resetToDefaults() async {
+    _irrigationThreshold =
+        defaultThreshold;
+
+    _pumpDuration =
+        defaultDuration;
+
+    _irrigationMode =
+        defaultMode;
+
+    await _prefs.setDouble(
+      _irrigationKey,
+      _irrigationThreshold,
+    );
+
+    await _prefs.setInt(
+      _pumpDurationKey,
+      _pumpDuration,
+    );
+
+    await _prefs.setString(
+      _irrigationModeKey,
+      _irrigationMode,
+    );
+
+    notifyListeners();
+
+    await syncSettingsToFirestore();
+  }
+
+  // ============================================================
+  // CUSTOM PRESETS
+  // ============================================================
+
+  void addCustomPreset(CustomPreset preset,) {
+    _customPresets.add(preset);
+
+    _saveCustomPresets();
+
+    notifyListeners();
+  }
+
+  void removeCustomPreset(int index,) {
+    if (index < 0 ||
+        index >= _customPresets.length) {
+      return;
+    }
+
+    _customPresets.removeAt(index);
+
+    _saveCustomPresets();
+
+    notifyListeners();
+  }
+
+  // ============================================================
+  // INTEGER PARSER
+  // ============================================================
+
+  int _parseInt(dynamic value) {
+    if (value == null) {
+      return 0;
+    }
+
+    if (value is int) {
+      return value;
+    }
+
+    if (value is num) {
+      return value.toInt();
+    }
+
+    if (value is String) {
+      return int.tryParse(value) ?? 0;
+    }
+
+    return 0;
+  }
+
+  // ============================================================
+  // STOP FIRESTORE LISTENER
+  // ============================================================
+
+  void _stopFirestoreListener() {
+    _firestoreSubscription?.cancel();
+
+    _firestoreSubscription = null;
+
+    _listeningDeviceId = null;
+  }
+
+  // ============================================================
+  // DISPOSE
+  // ============================================================
+
+  @override
+  void dispose() {
+    ConnectionService().removeListener(
+      _onConnectionChanged,
+    );
+
+    _stopFirestoreListener();
+
+    super.dispose();
   }
 }
