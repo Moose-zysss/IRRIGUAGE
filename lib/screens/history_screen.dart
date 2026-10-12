@@ -8,8 +8,9 @@ import 'package:provider/provider.dart';
 import '../providers/history_provider.dart';
 import '../widgets/app_header.dart';
 import '../widgets/gradient_background.dart';
-
-enum _PumpFilter { all, on, off }
+import '../widgets/history_style.dart';
+import '../widgets/period_loader.dart';
+import 'readings_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -19,69 +20,62 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  _PumpFilter _filter = _PumpFilter.all;
+  ChartRange _range = ChartRange.day;
+  int _offset = 0; // 0 = current period, 1 = the one before, ...
+  bool _showMoisture = true;
+  bool _showHumidity = true;
+  PageController _pages = PageController();
 
-  static const Color _moistureColor = Color(0xFF7FE3D6);
-  static const Color _humidityColor = Color(0xFFFF9800);
-  static const Color _pumpColor = Color(0xFF5CC8FF);
-
-  // Same thresholds as before: below 30 dry, 30-70 optimal, 70 and above wet.
-  static const double _dryBelow = 30;
-  static const double _wetFrom = 70;
-
-  // ------------------------------------------------------------ helpers
-  ({String label, Color color}) _status(double moisture) {
-    if (moisture < _dryBelow) return (label: 'Dry', color: Colors.orange);
-    if (moisture < _wetFrom)
-      return (label: 'Optimal', color: Colors.greenAccent);
-    return (label: 'Wet', color: Colors.lightBlueAccent);
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
   }
 
-  String _ago(Duration d) {
-    if (d.inMinutes < 1) return 'just now';
-    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-    if (d.inHours < 24) {
-      final m = d.inMinutes % 60;
-      return m == 0 ? '${d.inHours} h ago' : '${d.inHours} h $m min ago';
+  // ------------------------------------------------------------ actions
+  void _setRange(ChartRange r) {
+    if (r == _range) return;
+    final old = _pages;
+    setState(() {
+      _range = r;
+      _offset = 0;
+      _pages = PageController();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  void _goTo(int offset) {
+    if (!_pages.hasClients) return;
+    _pages.animateToPage(
+      offset,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _toggle({required bool moisture}) {
+    // Error prevention: never allow an empty chart.
+    if (moisture) {
+      if (_showMoisture && !_showHumidity) return;
+      setState(() => _showMoisture = !_showMoisture);
+    } else {
+      if (_showHumidity && !_showMoisture) return;
+      setState(() => _showHumidity = !_showHumidity);
     }
-    return '${d.inDays} day${d.inDays > 1 ? 's' : ''} ago';
   }
 
-  String _duration(Duration d) {
-    if (d.inMinutes < 60) return '${d.inMinutes} min';
-    final m = d.inMinutes % 60;
-    return m == 0 ? '${d.inHours} h' : '${d.inHours} h $m min';
+  void _openReadings() {
+    final provider = context.read<HistoryProvider>();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => ChangeNotifierProvider<HistoryProvider>.value(
+              value: provider,
+              child: const ReadingsScreen(),
+            ),
+      ),
+    );
   }
-
-  String _dayLabel(DateTime t) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(t.year, t.month, t.day);
-    final diff = today.difference(day).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return DateFormat('EEEE, MMM d').format(t);
-  }
-
-  String _windowLabel(MoistureRecord r) {
-    final s = r.windowStart, e = r.timestamp;
-    final sameHalf = (s.hour ~/ 12) == (e.hour ~/ 12);
-    final start = DateFormat(sameHalf ? 'h:mm' : 'h:mm a').format(s);
-    return '$start – ${DateFormat('h:mm a').format(e)}';
-  }
-
-  BoxDecoration _panel() => BoxDecoration(
-    gradient: LinearGradient(
-      colors: [Colors.teal, Colors.black.withValues(alpha: 0.5)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: Colors.teal.withValues(alpha: 0.3), width: 1),
-    boxShadow: const [
-      BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
-    ],
-  );
 
   // -------------------------------------------------------------- build
   @override
@@ -98,7 +92,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 builder:
                     (ctx, p, _) => RefreshIndicator(
                       onRefresh: p.refresh,
-                      child: _buildBody(ctx, p),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                        children: [
+                          _buildNowCard(p),
+                          const SizedBox(height: 12),
+                          _buildChartCard(p),
+                        ],
+                      ),
                     ),
               ),
             ),
@@ -108,116 +110,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildBody(BuildContext context, HistoryProvider p) {
-    final records = p.last24h; // chronological
-    final now = DateTime.now();
-
-    // Moisture change versus the previous reading (only if no window was missed).
-    final deltas = <String, double>{};
-    for (var i = 1; i < records.length; i++) {
-      final gap = records[i].timestamp.difference(records[i - 1].timestamp);
-      if (gap <= HistoryProvider.maxGap) {
-        deltas[records[i].id] =
-            records[i].averageMoisture - records[i - 1].averageMoisture;
-      }
-    }
-
-    final shown =
-        records.reversed.where((r) {
-          switch (_filter) {
-            case _PumpFilter.on:
-              return r.pumpActive;
-            case _PumpFilter.off:
-              return !r.pumpActive;
-            case _PumpFilter.all:
-              return true;
-          }
-        }).toList();
-
-    // Flatten into day headers (DateTime) and records.
-    final items = <Object>[];
-    String? lastDay;
-    for (final r in shown) {
-      final label = _dayLabel(r.timestamp);
-      if (label != lastDay) {
-        items.add(label);
-        lastDay = label;
-      }
-      items.add(r);
-    }
-
-    return CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              _buildNowCard(context, p, now),
-              const SizedBox(height: 16),
-              _buildChartCard(p, records, now),
-              const SizedBox(height: 20),
-              _buildListHeader(shown.length, records.length),
-              const SizedBox(height: 4),
-            ]),
-          ),
-        ),
-        if (items.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(
-                child: Text(
-                  p.loading
-                      ? 'Loading readings…'
-                      : records.isEmpty
-                      ? 'No readings in the last 24 hours. A new average is saved every 10 minutes while the gateway is online.'
-                      : 'No readings match this filter.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
-                ),
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((ctx, i) {
-                final item = items[i];
-                if (item is String) return _buildDayHeader(item);
-                final r = item as MoistureRecord;
-                return _buildRow(r, deltas[r.id]);
-              }, childCount: items.length),
-            ),
-          ),
-        const SliverToBoxAdapter(child: SizedBox(height: 28)),
-      ],
-    );
-  }
-
   // ----------------------------------------------------------- now card
-  Widget _buildNowCard(BuildContext context, HistoryProvider p, DateTime now) {
+  Widget _buildNowCard(HistoryProvider p) {
     final latest = p.latest;
+    final now = DateTime.now();
 
     Widget content;
     if (latest == null) {
       content = Text(
         p.error != null
-            ? 'Couldn\'t load history. Pull down to try again.'
+            ? 'Could not load history. Pull down to try again.'
             : p.loading
             ? 'Loading the latest reading…'
-            : 'No readings yet. The first average appears 10 minutes after the gateway comes online.',
+            : 'No readings yet. The first one appears 10 minutes after the gateway connects.',
         style: const TextStyle(color: Colors.white70),
       );
     } else {
-      final status = _status(latest.averageMoisture);
+      final status = HistoryStyle.status(latest.averageMoisture);
       final age = now.difference(latest.timestamp);
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
@@ -228,13 +142,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
                           '${latest.averageMoisture.round()}%',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 44,
+                            fontSize: 36,
                             fontWeight: FontWeight.w700,
                             height: 1.1,
                           ),
@@ -275,7 +188,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ? '—'
                         : '${latest.humidity!.round()}%',
                     style: const TextStyle(
-                      color: _humidityColor,
+                      color: HistoryStyle.humidity,
                       fontSize: 24,
                       fontWeight: FontWeight.w600,
                     ),
@@ -286,9 +199,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '10-minute average ending ${DateFormat('h:mm a').format(latest.timestamp)}, ${_ago(age)}.'
-            '${latest.pumpActive ? ' The pump ran during this interval.' : ''}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            'Updated ${HistoryStyle.ago(age)}, average to ${DateFormat('h:mm a').format(latest.timestamp)}.'
+            '${latest.pumpActive ? ' Pump was on.' : ''}',
+            style: HistoryStyle.caption,
           ),
           if (p.isStale)
             Container(
@@ -304,7 +217,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'No new average for ${_duration(age)}. Check that the gateway and the sensor node are powered and in range.',
+                      'No new data for ${HistoryStyle.duration(age)}. Check the gateway and sensor node.',
                       style: const TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ),
@@ -315,8 +228,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'You\'re offline. Showing the last saved data.',
-                style: TextStyle(color: Colors.white54, fontSize: 11),
+                'Offline. Showing saved data.',
+                style: HistoryStyle.note,
               ),
             ),
         ],
@@ -324,16 +237,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     return Container(
-      decoration: _panel(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 6, 14),
+      decoration: HistoryStyle.panel(),
+      padding: const EdgeInsets.fromLTRB(16, 10, 4, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: content),
           IconButton(
             icon: const Icon(Icons.notifications_none, color: Colors.white70),
-            tooltip: 'Last 6 hours summary',
-            onPressed: () => _showSummarySheet(context, p.last24h),
+            tooltip: 'Readings',
+            onPressed: _openReadings,
           ),
         ],
       ),
@@ -341,215 +254,362 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   // --------------------------------------------------------- chart card
-  Widget _buildChartCard(
-    HistoryProvider p,
-    List<MoistureRecord> records,
-    DateTime now,
-  ) {
-    final stats = p.stats;
+  Widget _buildChartCard(HistoryProvider p) {
+    final period = ChartPeriod(_range, _offset);
+    final maxOffset = ChartPeriod.maxOffsetFor(_range);
+
     return Container(
-      decoration: _panel(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: HistoryStyle.panel(),
+      padding: const EdgeInsets.fromLTRB(10, 8, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Last 24 hours',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          // One compact header: previous / title / next / (latest) / range menu.
+          Row(
+            children: [
+              _navButton(
+                Icons.chevron_left,
+                'Earlier',
+                _offset < maxOffset ? () => _goTo(_offset + 1) : null,
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      period.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HistoryStyle.title,
+                    ),
+                    Text(
+                      period.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HistoryStyle.caption,
+                    ),
+                  ],
+                ),
+              ),
+              _navButton(
+                Icons.chevron_right,
+                'Later',
+                _offset > 0 ? () => _goTo(_offset - 1) : null,
+              ),
+              if (_offset > 0)
+                _navButton(
+                  Icons.last_page,
+                  'Back to latest',
+                  () => _pages.jumpToPage(0),
+                ),
+              const SizedBox(width: 6),
+              _rangeMenu(),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: _buildLegend(),
+          ),
+          const SizedBox(height: 6),
+
+          // Swipe right = earlier (page 0 is the newest, shown at the right).
+          SizedBox(
+            height: 200,
+            child: PageView.builder(
+              key: ValueKey(_range),
+              controller: _pages,
+              reverse: true,
+              itemCount: maxOffset + 1,
+              onPageChanged: (i) => setState(() => _offset = i),
+              itemBuilder:
+                  (ctx, i) => _ChartPage(
+                    period: ChartPeriod(_range, i),
+                    showMoisture: _showMoisture,
+                    showHumidity: _showHumidity,
+                  ),
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: [
-              _legendLine(_moistureColor, 'Moisture'),
-              _legendLine(_humidityColor, 'Humidity'),
-              _legendBox(_pumpColor.withValues(alpha: 0.45), 'Pump on'),
-              _legendBox(
-                Colors.greenAccent.withValues(alpha: 0.25),
-                'Ideal ${_dryBelow.round()}–${_wetFrom.round()}%',
-              ),
-            ],
+          const Divider(color: Colors.white24, height: 1),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: PeriodLoader(
+              period: period,
+              builder: (ctx, st) => _StatsSection(period: period, state: st),
+            ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 240,
-            child:
-                records.isEmpty
-                    ? const Center(
-                      child: Text(
-                        'No readings in the last 24 hours',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    )
-                    : _buildChart(records, now),
-          ),
-          if (stats != null) ...[
-            const SizedBox(height: 12),
-            const Divider(color: Colors.white24, height: 1),
-            const SizedBox(height: 12),
-            _buildStats(stats),
-          ],
         ],
       ),
     );
   }
 
-  Widget _legendLine(Color color, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 14,
-        height: 3,
+  Widget _navButton(IconData icon, String tooltip, VoidCallback? onTap) {
+    return IconButton(
+      icon: Icon(icon),
+      iconSize: 22,
+      tooltip: tooltip,
+      onPressed: onTap,
+      color: Colors.white,
+      disabledColor: Colors.white24,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+    );
+  }
+
+  /// Day / Week / Month as a small drop-down instead of a full-width switch.
+  Widget _rangeMenu() {
+    const labels = {
+      ChartRange.day: 'Day',
+      ChartRange.week: 'Week',
+      ChartRange.month: 'Month',
+    };
+    return PopupMenuButton<ChartRange>(
+      tooltip: 'Chart range',
+      color: const Color(0xFF0F3D3D),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      onSelected: _setRange,
+      itemBuilder:
+          (_) => [
+            for (final r in ChartRange.values)
+              PopupMenuItem<ChartRange>(
+                value: r,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child:
+                          r == _range
+                              ? const Icon(
+                                Icons.check,
+                                size: 16,
+                                color: Colors.white,
+                              )
+                              : null,
+                    ),
+                    Text(
+                      labels[r]!,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
         decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(2),
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              labels[_range]!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 20, color: Colors.white70),
+          ],
         ),
       ),
-      const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-    ],
-  );
+    );
+  }
 
-  Widget _legendBox(Color color, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-      const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-    ],
-  );
-
-  Widget _buildStats(HistoryStats s) {
-    final t = DateFormat('h:mm a');
-    final lastPump = s.lastPump;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  /// Short legend. Moisture and humidity double as on/off toggles.
+  Widget _buildLegend() {
+    return Wrap(
+      spacing: 14,
+      runSpacing: 0,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _stat(
-                'Average moisture',
-                '${s.avgMoisture.round()}%',
-                s.avgHumidity == null
-                    ? null
-                    : 'Humidity ${s.avgHumidity!.round()}%',
-              ),
-            ),
-            Expanded(
-              child: _stat(
-                'Pump on',
-                s.pumpIntervals == 0
-                    ? 'Not today'
-                    : 'Up to ${_duration(s.pumpTimeUpTo)}',
-                s.pumpIntervals == 0
-                    ? null
-                    : '${s.pumpIntervals} interval${s.pumpIntervals > 1 ? 's' : ''}, last ${t.format(lastPump!)}',
-              ),
-            ),
-          ],
+        _seriesToggle(
+          'Moisture',
+          HistoryStyle.moisture,
+          _showMoisture,
+          () => _toggle(moisture: true),
         ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _stat(
-                'Lowest',
-                '${s.lowest.averageMoisture.round()}%',
-                'at ${t.format(s.lowest.timestamp)}',
-              ),
-            ),
-            Expanded(
-              child: _stat(
-                'Highest',
-                '${s.highest.averageMoisture.round()}%',
-                'at ${t.format(s.highest.timestamp)}',
-              ),
-            ),
-          ],
+        _seriesToggle(
+          'Humidity',
+          HistoryStyle.humidity,
+          _showHumidity,
+          () => _toggle(moisture: false),
         ),
-        const SizedBox(height: 10),
-        Text(
-          s.coverage >= 0.95
-              ? '${s.count} of ${HistoryProvider.expectedPerDay} readings received.'
-              : '${s.count} of ${HistoryProvider.expectedPerDay} readings received. Gaps in the lines mean no average was saved for that time.',
-          style: const TextStyle(color: Colors.white54, fontSize: 11),
-        ),
+        _legendBox(HistoryStyle.pump.withValues(alpha: 0.45), 'Pump'),
+        _legendBox(Colors.greenAccent.withValues(alpha: 0.25), 'Ideal'),
       ],
     );
   }
 
-  Widget _stat(String label, String value, String? note) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(
-        value,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
+  Widget _seriesToggle(String label, Color color, bool on, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: '$label line',
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 14,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: on ? color : Colors.white30,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: on ? Colors.white : Colors.white38,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  decoration: on ? null : TextDecoration.lineThrough,
+                  decorationColor: Colors.white38,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      if (note != null)
-        Text(note, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-    ],
+    );
+  }
+
+  Widget _legendBox(Color color, String label) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 11,
+          height: 11,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+        ),
+      ],
+    ),
   );
+}
 
-  /// X axis = minutes since exactly 24 h ago, so the chart always covers the
-  /// full day and ends at "now". Lines break where a 10-minute window is missing.
-  Widget _buildChart(List<MoistureRecord> records, DateTime now) {
-    final nowMin = DateTime(now.year, now.month, now.day, now.hour, now.minute);
-    final axisStart = nowMin.subtract(HistoryProvider.chartSpan);
-    final maxX = nowMin.difference(axisStart).inMinutes.toDouble(); // 1440
+// ===================================================================
+// One page of the chart (one day / week / month)
+// ===================================================================
+class _ChartPage extends StatelessWidget {
+  const _ChartPage({
+    required this.period,
+    required this.showMoisture,
+    required this.showHumidity,
+  });
 
-    double xOf(DateTime t) => t.difference(axisStart).inSeconds / 60.0;
-    DateTime timeAt(double x) => axisStart.add(Duration(minutes: x.round()));
-    bool isTick(double x) {
-      final t = timeAt(x);
-      return t.minute == 0 && t.hour % 4 == 0;
-    }
+  final ChartPeriod period;
+  final bool showMoisture;
+  final bool showHumidity;
 
-    final byX = <double, MoistureRecord>{
-      for (final r in records) xOf(r.timestamp): r,
+  @override
+  Widget build(BuildContext context) {
+    return PeriodLoader(
+      period: period,
+      builder: (ctx, st) {
+        if (st.error != null && st.records.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Could not load this period.',
+                  style: TextStyle(color: Colors.white70),
+                ),
+                TextButton(
+                  onPressed: st.retry,
+                  child: const Text(
+                    'Try again',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        if (st.loading) {
+          return const Center(
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white70,
+              ),
+            ),
+          );
+        }
+        final buckets = buildBuckets(st.records, period);
+        if (buckets.isEmpty) {
+          return Center(
+            child: Text(
+              period.isCurrent ? 'No readings yet.' : 'No readings saved.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          );
+        }
+        return Semantics(
+          label:
+              'Soil moisture and humidity chart for ${period.title}, ${period.subtitle}',
+          child: _buildChart(buckets),
+        );
+      },
+    );
+  }
+
+  /// X axis = minutes since the start of the period, so every day, week and
+  /// month starts at the left edge and runs to the right.
+  Widget _buildChart(List<ChartBucket> buckets) {
+    final now = DateTime.now();
+    final maxX = period.spanMinutes;
+    final gapMin = period.joinGap.inMinutes.toDouble();
+
+    double xOf(DateTime t) => t.difference(period.start).inSeconds / 60.0;
+    final byX = <double, ChartBucket>{
+      for (final b in buckets) xOf(b.center): b,
     };
 
-    List<FlSpot> spotsFor(double? Function(MoistureRecord) pick) {
+    List<FlSpot> spotsFor(double? Function(ChartBucket) pick) {
       final spots = <FlSpot>[];
-      DateTime? prev;
+      double? prevX;
       void breakLine() {
         if (spots.isNotEmpty && !spots.last.isNull())
           spots.add(FlSpot.nullSpot);
-        prev = null;
+        prevX = null;
       }
 
-      for (final r in records) {
-        final v = pick(r);
+      for (final b in buckets) {
+        final v = pick(b);
+        final x = xOf(b.center);
         if (v == null) {
           breakLine();
           continue;
         }
-        if (prev != null &&
-            r.timestamp.difference(prev!) > HistoryProvider.maxGap) {
-          breakLine();
-        }
-        spots.add(FlSpot(xOf(r.timestamp), v));
-        prev = r.timestamp;
+        // Small gaps stay connected; long gaps (data missing) break the line.
+        if (prevX != null && x - prevX! > gapMin) breakLine();
+        spots.add(FlSpot(x, v));
+        prevX = x;
       }
       return spots;
     }
@@ -559,21 +619,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
       Color color, {
       bool fill = false,
     }) {
+      final points = spots.where((s) => !s.isNull()).length;
       return LineChartBarData(
         spots: spots,
         isCurved: true,
+        curveSmoothness: 0.3,
         preventCurveOverShooting: true,
-        barWidth: 2.5,
+        isStrokeCapRound: true,
+        barWidth: 3.2,
         color: color,
         belowBarData: BarAreaData(
           show: fill,
-          color: color.withValues(alpha: 0.14),
+          gradient: LinearGradient(
+            colors: [
+              color.withValues(alpha: 0.32),
+              color.withValues(alpha: 0.02),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
         ),
-        // An isolated reading (gaps on both sides) would be invisible as a
-        // line, so draw it as a dot.
+        // Dots for sparse data and for readings with no neighbour to join.
         dotData: FlDotData(
           show: true,
           checkToShowDot: (spot, bar) {
+            if (points <= 40) return true;
             final i = bar.spots.indexOf(spot);
             final before = i <= 0 || bar.spots[i - 1].isNull();
             final after =
@@ -581,43 +651,68 @@ class _HistoryScreenState extends State<HistoryScreen> {
             return before && after;
           },
           getDotPainter:
-              (s, pct, bar, i) =>
-                  FlDotCirclePainter(radius: 2.5, color: color, strokeWidth: 0),
+              (s, pct, bar, i) => FlDotCirclePainter(
+                radius: 3,
+                color: color,
+                strokeWidth: 1.5,
+                strokeColor: Colors.white,
+              ),
         ),
       );
     }
 
-    // Pump bands: each "on" record covers its 10-minute window; merge neighbours.
+    // Pump bands (merge neighbouring slots).
     final bands = <VerticalRangeAnnotation>[];
-    double? bandStart, bandEnd;
-    for (final r in records.where((r) => r.pumpActive)) {
-      final x1 = math.max(0.0, xOf(r.windowStart));
-      final x2 = xOf(r.timestamp);
-      if (bandEnd != null && x1 <= bandEnd + 0.5) {
-        bandEnd = x2;
+    double? bs, be;
+    for (final b in buckets.where((b) => b.pump)) {
+      final x1 = math.max(0.0, xOf(b.start));
+      final x2 = math.min(maxX, xOf(b.end));
+      if (be != null && x1 <= be + 0.5) {
+        be = x2;
       } else {
-        if (bandStart != null) {
+        if (bs != null) {
           bands.add(
             VerticalRangeAnnotation(
-              x1: bandStart,
-              x2: bandEnd!,
-              color: _pumpColor.withValues(alpha: 0.28),
+              x1: bs,
+              x2: be!,
+              color: HistoryStyle.pump.withValues(alpha: 0.28),
             ),
           );
         }
-        bandStart = x1;
-        bandEnd = x2;
+        bs = x1;
+        be = x2;
       }
     }
-    if (bandStart != null) {
+    if (bs != null) {
       bands.add(
         VerticalRangeAnnotation(
-          x1: bandStart,
-          x2: bandEnd!,
-          color: _pumpColor.withValues(alpha: 0.28),
+          x1: bs,
+          x2: be!,
+          color: HistoryStyle.pump.withValues(alpha: 0.28),
         ),
       );
     }
+
+    final bars = <LineChartBarData>[];
+    final kinds = <bool>[]; // true = moisture, false = humidity
+    if (showMoisture) {
+      bars.add(
+        line(spotsFor((b) => b.moisture), HistoryStyle.moisture, fill: true),
+      );
+      kinds.add(true);
+    }
+    if (showHumidity) {
+      bars.add(line(spotsFor((b) => b.humidity), HistoryStyle.humidity));
+      kinds.add(false);
+    }
+
+    String tickLabel(DateTime t) => switch (period.range) {
+      ChartRange.day => DateFormat('h a').format(t),
+      ChartRange.week => DateFormat('EEE').format(t),
+      ChartRange.month => DateFormat('MMM d').format(t),
+    };
+
+    final timeFmt = DateFormat('h:mm a');
 
     return LineChart(
       LineChartData(
@@ -630,19 +725,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
         rangeAnnotations: RangeAnnotations(
           horizontalRangeAnnotations: [
             HorizontalRangeAnnotation(
-              y1: _dryBelow,
-              y2: _wetFrom,
+              y1: HistoryStyle.dryBelow,
+              y2: HistoryStyle.wetFrom,
               color: Colors.greenAccent.withValues(alpha: 0.08),
             ),
           ],
           verticalRangeAnnotations: bands,
         ),
+        extraLinesData: ExtraLinesData(
+          verticalLines: [
+            if (period.isCurrent)
+              VerticalLine(
+                x: xOf(now).clamp(0, maxX).toDouble(),
+                color: Colors.white54,
+                strokeWidth: 1,
+                dashArray: [4, 4],
+              ),
+          ],
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: true,
           horizontalInterval: 25,
-          verticalInterval: 1,
-          checkToShowVerticalLine: isTick,
+          verticalInterval: period.tickMinutes,
           getDrawingHorizontalLine:
               (v) => FlLine(
                 color: Colors.white.withValues(alpha: 0.15),
@@ -677,32 +782,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 26,
-              interval: 1, // minute resolution; only 4-hour marks draw a label
+              interval: period.tickMinutes,
               getTitlesWidget: (v, meta) {
-                if (!isTick(v)) return const SizedBox.shrink();
-                final t = timeAt(v);
-                final midnight = t.hour == 0;
+                if (v >= maxX - 1) return const SizedBox.shrink();
+                final t = period.start.add(Duration(minutes: v.round()));
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    midnight
-                        ? DateFormat('EEE').format(t)
-                        : DateFormat('h a').format(t),
-                    style: TextStyle(
-                      color: midnight ? Colors.white : Colors.white70,
-                      fontWeight: midnight ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: 9,
-                    ),
+                    tickLabel(t),
+                    style: const TextStyle(color: Colors.white70, fontSize: 9),
                   ),
                 );
               },
             ),
           ),
         ),
-        lineBarsData: [
-          line(spotsFor((r) => r.averageMoisture), _moistureColor, fill: true),
-          line(spotsFor((r) => r.humidity), _humidityColor),
-        ],
+        lineBarsData: bars,
         lineTouchData: LineTouchData(
           touchSpotThreshold: 24,
           touchTooltipData: LineTouchTooltipData(
@@ -712,17 +807,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
             getTooltipItems: (spots) {
               return List<LineTooltipItem?>.generate(spots.length, (i) {
                 final s = spots[i];
-                final r = byX[s.x];
-                if (r == null) return null;
+                final b = byX[s.x];
+                if (b == null) return null;
                 final head =
                     i == 0
-                        ? '${DateFormat('MMM d, h:mm a').format(r.timestamp)}'
-                            '${r.pumpActive ? '  (pump on)' : ''}\n'
+                        ? '${DateFormat('EEE, MMM d').format(b.start)}, '
+                            '${timeFmt.format(b.start)} – ${timeFmt.format(b.end)}'
+                            '${b.pump ? '  (pump on)' : ''}\n'
                         : '';
+                final avg = period.range == ChartRange.day ? '' : ' avg';
                 final body =
-                    s.barIndex == 0
-                        ? 'Moisture ${r.averageMoisture.round()}%'
-                        : 'Humidity ${s.y.round()}%';
+                    kinds[s.barIndex]
+                        ? 'Moisture ${b.moisture.round()}%$avg'
+                        : 'Humidity ${s.y.round()}%$avg';
                 return LineTooltipItem(
                   '$head$body',
                   const TextStyle(
@@ -738,311 +835,128 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
   }
+}
 
-  // --------------------------------------------------------------- list
-  Widget _buildListHeader(int shown, int total) {
-    Widget chip(String label, _PumpFilter value) => ChoiceChip(
-      label: Text(label),
-      selected: _filter == value,
-      showCheckmark: false,
-      onSelected: (_) => setState(() => _filter = value),
-      labelStyle: TextStyle(
-        color: _filter == value ? Colors.white : Colors.white70,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-      backgroundColor: Colors.blue.withValues(alpha: 0.08),
-      selectedColor: Colors.black.withValues(alpha: 0.25),
-      side: BorderSide.none,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+// ===================================================================
+// Summary of the selected period
+// ===================================================================
+class _StatsSection extends StatelessWidget {
+  const _StatsSection({required this.period, required this.state});
+
+  final ChartPeriod period;
+  final PeriodState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = state.records;
+    if (state.loading) {
+      return const Text('Calculating…', style: HistoryStyle.note);
+    }
+    if (r.isEmpty) {
+      return const Text('No data to summarise.', style: HistoryStyle.note);
+    }
+
+    final now = DateTime.now();
+    double sum = 0, humSum = 0;
+    int humCount = 0, pump = 0, ideal = 0;
+    var lo = r.first, hi = r.first;
+    for (final x in r) {
+      sum += x.averageMoisture;
+      if (x.humidity != null) {
+        humSum += x.humidity!;
+        humCount++;
+      }
+      if (x.averageMoisture < lo.averageMoisture) lo = x;
+      if (x.averageMoisture > hi.averageMoisture) hi = x;
+      if (x.pumpActive) pump++;
+      if (x.averageMoisture >= HistoryStyle.dryBelow &&
+          x.averageMoisture < HistoryStyle.wetFrom) {
+        ideal++;
+      }
+    }
+    final n = r.length;
+    final until = period.end.isBefore(now) ? period.end : now;
+    final expected = math.max(
+      n,
+      until.difference(period.start).inMinutes ~/ 10,
     );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Readings',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          _filter == _PumpFilter.all
-              ? '$total ten-minute averages, newest first'
-              : '$shown of $total averages',
-          style: const TextStyle(color: Colors.white54, fontSize: 12),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            chip('All', _PumpFilter.all),
-            chip('Pump on', _PumpFilter.on),
-            chip('Pump off', _PumpFilter.off),
-          ],
-        ),
-      ],
+    final stamp = DateFormat(
+      period.range == ChartRange.day ? 'h:mm a' : 'MMM d',
     );
-  }
+    final avgStatus = HistoryStyle.status(sum / n);
 
-  Widget _buildDayHeader(String label) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 16, 2, 6),
-    child: Text(
-      label,
-      style: const TextStyle(
-        color: Colors.white70,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
-
-  Widget _buildRow(MoistureRecord r, double? delta) {
-    final status = _status(r.averageMoisture);
-    final changed = delta != null && delta.abs() >= 1;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 38,
-            decoration: BoxDecoration(
-              color: status.color,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _windowLabel(r),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Wrap(
-                  spacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      status.label,
-                      style: TextStyle(color: status.color, fontSize: 11),
-                    ),
-                    if (r.humidity != null)
-                      Text(
-                        'Humidity ${r.humidity!.round()}%',
-                        style: const TextStyle(
-                          color: _humidityColor,
-                          fontSize: 11,
-                        ),
-                      ),
-                    if (r.pumpActive)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.water_drop, size: 11, color: _pumpColor),
-                          SizedBox(width: 3),
-                          Text(
-                            'Pump on',
-                            style: TextStyle(color: _pumpColor, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+    Widget cell(String label, String value, String? note, {Color? color}) =>
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(label, style: HistoryStyle.label),
+              const SizedBox(height: 1),
               Text(
-                '${r.averageMoisture.round()}%',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    color == null
+                        ? HistoryStyle.value
+                        : HistoryStyle.value.copyWith(color: color),
               ),
-              if (changed)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      delta > 0 ? Icons.arrow_upward : Icons.arrow_downward,
-                      size: 11,
-                      color: Colors.white60,
-                    ),
-                    Text(
-                      '${delta.abs().round()}',
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+              if (note != null)
+                Text(
+                  note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HistoryStyle.note,
                 ),
             ],
           ),
-        ],
-      ),
-    );
-  }
+        );
 
-  // ------------------------------------------------------ summary sheet
-  void _showSummarySheet(BuildContext context, List<MoistureRecord> chrono) {
-    final cutoff = DateTime.now().subtract(const Duration(hours: 6));
-    final recent = chrono.where((r) => r.timestamp.isAfter(cutoff)).toList();
-
-    MoistureRecord? high, low;
-    for (final r in recent) {
-      if (high == null || r.averageMoisture > high.averageMoisture) high = r;
-      if (low == null || r.averageMoisture < low.averageMoisture) low = r;
-    }
-    final pumpRuns =
-        recent.where((r) => r.pumpActive).toList().reversed.toList();
-    final fmt = DateFormat('h:mm a');
-
-    Widget tile(IconData icon, Color color, String title, MoistureRecord? r) {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: ListTile(
-          leading: Icon(icon, color: color),
-          title: Text(title, style: const TextStyle(color: Colors.white70)),
-          subtitle: Text(
-            r == null
-                ? 'No data'
-                : '${r.averageMoisture.round()}% at ${fmt.format(r.timestamp)}',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ),
-      );
-    }
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder:
-          (ctx) => Container(
-            height: MediaQuery.of(ctx).size.height * 0.6,
-            margin: const EdgeInsets.all(16),
-            decoration: _panel(),
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
-                const Text(
-                  'Last 6 hours',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const Divider(
-                  color: Colors.white30,
-                  thickness: 1,
-                  indent: 32,
-                  endIndent: 32,
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        tile(
-                          Icons.arrow_upward,
-                          Colors.greenAccent,
-                          'Highest moisture',
-                          high,
-                        ),
-                        tile(
-                          Icons.arrow_downward,
-                          Colors.redAccent,
-                          'Lowest moisture',
-                          low,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          pumpRuns.isEmpty
-                              ? 'The pump did not run in the last 6 hours.'
-                              : 'The pump ran in ${pumpRuns.length} of the last ${recent.length} ten-minute intervals, up to ${_duration(HistoryProvider.windowLength * pumpRuns.length)} in total.',
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                        if (pumpRuns.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Most recent pump intervals',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          for (final r in pumpRuns.take(10))
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.water_drop,
-                                color: _pumpColor,
-                                size: 18,
-                              ),
-                              title: Text(
-                                '${DateFormat('MMM d').format(r.timestamp)}, ${_windowLabel(r)}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              trailing: Text(
-                                '${r.averageMoisture.round()}%',
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                            ),
-                        ],
-                        const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2E9E9E),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            cell(
+              'Average',
+              '${(sum / n).round()}%',
+              humCount == 0
+                  ? avgStatus.label
+                  : '${avgStatus.label}, humidity ${(humSum / humCount).round()}%',
             ),
-          ),
+            cell(
+              'In range',
+              '${(ideal * 100 / n).round()}%',
+              '${HistoryStyle.dryBelow.round()}–${HistoryStyle.wetFrom.round()}% moisture',
+            ),
+            cell(
+              'Pump on',
+              pump == 0
+                  ? '—'
+                  : '≤ ${HistoryStyle.duration(HistoryProvider.windowLength * pump)}',
+              pump == 0 ? 'Not used' : '$pump intervals',
+              color: pump == 0 ? null : HistoryStyle.pump,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            cell(
+              'Lowest',
+              '${lo.averageMoisture.round()}%',
+              stamp.format(lo.timestamp),
+            ),
+            cell(
+              'Highest',
+              '${hi.averageMoisture.round()}%',
+              stamp.format(hi.timestamp),
+            ),
+            cell('Readings', '$n', 'of $expected'),
+          ],
+        ),
+      ],
     );
   }
 }

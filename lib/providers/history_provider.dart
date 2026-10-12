@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 
 /// One 10-minute average written by the gateway to
 /// `/history/{deviceId}/records/{windowStartEpoch}`.
@@ -76,6 +77,187 @@ class HistoryStats {
   double get coverage => count / HistoryProvider.expectedPerDay;
 }
 
+// ============================================================ periods
+
+enum ChartRange { day, week, month }
+
+/// A calendar period shown by the chart. `offset` 0 is the current day /
+/// week (Monday to Sunday) / month, 1 is the one before, and so on.
+/// Records belong to a period when start < historyTimeStamp <= end.
+class ChartPeriod {
+  const ChartPeriod._(this.range, this.offset, this.start, this.end);
+
+  factory ChartPeriod(ChartRange range, int offset, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    switch (range) {
+      case ChartRange.day:
+        final s = DateTime(n.year, n.month, n.day - offset);
+        return ChartPeriod._(
+          range,
+          offset,
+          s,
+          DateTime(s.year, s.month, s.day + 1),
+        );
+      case ChartRange.week:
+        final s = DateTime(
+          n.year,
+          n.month,
+          n.day - (n.weekday - 1) - 7 * offset,
+        );
+        return ChartPeriod._(
+          range,
+          offset,
+          s,
+          DateTime(s.year, s.month, s.day + 7),
+        );
+      case ChartRange.month:
+        final s = DateTime(n.year, n.month - offset, 1);
+        return ChartPeriod._(
+          range,
+          offset,
+          s,
+          DateTime(s.year, s.month + 1, 1),
+        );
+    }
+  }
+
+  final ChartRange range;
+  final int offset;
+  final DateTime start;
+  final DateTime end;
+
+  static int maxOffsetFor(ChartRange r) => switch (r) {
+    ChartRange.day => 90,
+    ChartRange.week => 52,
+    ChartRange.month => 24,
+  };
+
+  int get maxOffset => maxOffsetFor(range);
+
+  bool get isCurrent => offset == 0;
+
+  bool get includesNow => end.isAfter(DateTime.now());
+
+  String get key => '${range.name}|${start.millisecondsSinceEpoch}';
+
+  double get spanMinutes => end.difference(start).inMinutes.toDouble();
+
+  /// Chart resolution: raw 10-minute windows for a day, hourly averages for a
+  /// week and 6-hour averages for a month, so long ranges stay readable.
+  Duration get bucket => switch (range) {
+    ChartRange.day => windowLength10,
+    ChartRange.week => const Duration(hours: 1),
+    ChartRange.month => const Duration(hours: 6),
+  };
+
+  /// Points further apart than this are not joined by a line (missing data).
+  Duration get joinGap => switch (range) {
+    ChartRange.day => const Duration(minutes: 35),
+    ChartRange.week => const Duration(hours: 3),
+    ChartRange.month => const Duration(hours: 14),
+  };
+
+  /// Distance between x-axis labels, in minutes.
+  double get tickMinutes => switch (range) {
+    ChartRange.day => 240,
+    ChartRange.week => 1440,
+    ChartRange.month => 7 * 1440,
+  };
+
+  static const Duration windowLength10 = Duration(minutes: 10);
+
+  String get title {
+    switch (range) {
+      case ChartRange.day:
+        if (offset == 0) return 'Today';
+        if (offset == 1) return 'Yesterday';
+        return DateFormat('EEEE').format(start);
+      case ChartRange.week:
+        if (offset == 0) return 'This week';
+        if (offset == 1) return 'Last week';
+        return '$offset weeks ago';
+      case ChartRange.month:
+        if (offset == 0) return 'This month';
+        if (offset == 1) return 'Last month';
+        return DateFormat('MMMM').format(start);
+    }
+  }
+
+  String get subtitle {
+    final last = end.subtract(const Duration(days: 1));
+    switch (range) {
+      case ChartRange.day:
+        return DateFormat('MMM d, y').format(start);
+      case ChartRange.week:
+        return '${DateFormat('MMM d').format(start)} – ${DateFormat('MMM d, y').format(last)}';
+      case ChartRange.month:
+        return DateFormat('MMMM y').format(start);
+    }
+  }
+}
+
+/// Average of the records that fall into one chart slot.
+class ChartBucket {
+  const ChartBucket({
+    required this.start,
+    required this.end,
+    required this.moisture,
+    required this.humidity,
+    required this.pump,
+    required this.count,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final double moisture;
+  final double? humidity;
+  final bool pump; // pump was on at any time in this slot
+  final int count;
+
+  DateTime get center => start.add(end.difference(start) ~/ 2);
+}
+
+List<ChartBucket> buildBuckets(
+  List<MoistureRecord> records,
+  ChartPeriod period,
+) {
+  if (records.isEmpty) return const [];
+  final minutes = period.bucket.inMinutes;
+  final groups = <int, List<MoistureRecord>>{};
+  for (final r in records) {
+    var i = r.windowStart.difference(period.start).inMinutes ~/ minutes;
+    if (i < 0) i = 0;
+    (groups[i] ??= <MoistureRecord>[]).add(r);
+  }
+  final keys = groups.keys.toList()..sort();
+  return [
+    for (final k in keys)
+      () {
+        final g = groups[k]!;
+        final start = period.start.add(Duration(minutes: k * minutes));
+        double m = 0, h = 0;
+        int hc = 0;
+        bool pump = false;
+        for (final r in g) {
+          m += r.averageMoisture;
+          if (r.humidity != null) {
+            h += r.humidity!;
+            hc++;
+          }
+          pump = pump || r.pumpActive;
+        }
+        return ChartBucket(
+          start: start,
+          end: start.add(period.bucket),
+          moisture: m / g.length,
+          humidity: hc == 0 ? null : h / hc,
+          pump: pump,
+          count: g.length,
+        );
+      }(),
+  ];
+}
+
 class HistoryProvider extends ChangeNotifier {
   static const Duration windowLength = Duration(minutes: 10);
   static const Duration chartSpan = Duration(hours: 24);
@@ -115,6 +297,16 @@ class HistoryProvider extends ChangeNotifier {
   Timer? _ticker;
 
   List<MoistureRecord> _records = const []; // ascending by timestamp
+
+  // Period loading (week / month / older days). The live listener only covers
+  // roughly the last 25 h; older periods are read once and cached.
+  DateTime? _streamSince;
+  int _dataVersion = 0;
+  final Map<String, ({List<MoistureRecord> records, DateTime at})> _cache = {};
+  final Map<String, Future<List<MoistureRecord>>> _inflight = {};
+
+  /// Changes whenever cached periods are discarded (refresh / device change).
+  int get dataVersion => _dataVersion;
   bool _loading = true;
   bool _fromCache = false;
   String? _error;
@@ -128,6 +320,9 @@ class HistoryProvider extends ChangeNotifier {
     if (id.isEmpty || id == _deviceId) return;
     _deviceId = id;
     _records = const [];
+    _cache.clear();
+    _inflight.clear();
+    _dataVersion++;
     _loading = true;
     _error = null;
     _subscribe();
@@ -146,6 +341,7 @@ class HistoryProvider extends ChangeNotifier {
   /// record (Firestore keeps the listener incremental).
   Query<Map<String, dynamic>> _query() {
     final since = DateTime.now().subtract(chartSpan + const Duration(hours: 1));
+    _streamSince = since;
     return _db
         .collection(collection)
         .doc(_deviceId)
@@ -186,6 +382,9 @@ class HistoryProvider extends ChangeNotifier {
   /// Pull-to-refresh: force a read from the server.
   Future<void> refresh() async {
     if (_deviceId.isEmpty) return;
+    _cache.clear();
+    _inflight.clear();
+    _dataVersion++;
     try {
       final snap = await _query().get(const GetOptions(source: Source.server));
       _apply(snap);
@@ -194,6 +393,64 @@ class HistoryProvider extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  /// True when the live listener already holds every record of [p].
+  bool canServeLive(ChartPeriod p) =>
+      _streamSince != null && !p.start.isBefore(_streamSince!);
+
+  List<MoistureRecord> liveFor(ChartPeriod p) =>
+      _records
+          .where(
+            (r) => r.timestamp.isAfter(p.start) && !r.timestamp.isAfter(p.end),
+          )
+          .toList();
+
+  /// One-off read of a period. Past periods are cached for the session;
+  /// periods that include "now" are re-read after 2 minutes. Offline, the
+  /// Firestore SDK answers from its local cache.
+  Future<List<MoistureRecord>> loadPeriod(ChartPeriod p, {bool force = false}) {
+    if (_deviceId.isEmpty) return Future.value(const []);
+    if (canServeLive(p)) return Future.value(liveFor(p));
+
+    final key = '$_deviceId|${p.key}';
+    final cached = _cache[key];
+    if (!force && cached != null) {
+      final fresh =
+          !p.includesNow ||
+          DateTime.now().difference(cached.at) < const Duration(minutes: 2);
+      if (fresh) return Future.value(cached.records);
+    }
+    if (!force && _inflight.containsKey(key)) return _inflight[key]!;
+
+    final future = () async {
+      final snap =
+          await _db
+              .collection(collection)
+              .doc(_deviceId)
+              .collection(subcollection)
+              .where(
+                'historyTimeStamp',
+                isGreaterThan: Timestamp.fromDate(p.start),
+              )
+              .where(
+                'historyTimeStamp',
+                isLessThanOrEqualTo: Timestamp.fromDate(p.end),
+              )
+              .orderBy('historyTimeStamp')
+              .get();
+      final list = <MoistureRecord>[];
+      for (final d in snap.docs) {
+        final r = MoistureRecord.fromMap(d.id, d.data());
+        if (r != null) list.add(r);
+      }
+      list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      _cache[key] = (records: list, at: DateTime.now());
+      return list;
+    }();
+    _inflight[key] = future;
+    future.whenComplete(() => _inflight.remove(key)).ignore();
+    return future;
   }
 
   /// Newest first, everything fetched (about the last 25 h).
