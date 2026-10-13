@@ -7,6 +7,9 @@ class SensorCard extends StatelessWidget {
   final bool isHumidity;
   final bool pumpActive;
 
+  /// True when the sensor is not reporting: shows "--" instead of a value.
+  final bool unavailable;
+
   const SensorCard({
     super.key,
     required this.title,
@@ -14,6 +17,7 @@ class SensorCard extends StatelessWidget {
     required this.icon,
     this.isHumidity = false,
     this.pumpActive = false,
+    this.unavailable = false,
   });
 
   String _getStatus(double value) {
@@ -41,8 +45,8 @@ class SensorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = moisture.clamp(0.0, 100.0);
-    final statusColor = _getStatusColor(value);
-    final statusText = _getStatus(value);
+    final statusColor = unavailable ? Colors.grey : _getStatusColor(value);
+    final statusText = unavailable ? 'No data' : _getStatus(value);
     final displayValue = value.toInt();
 
     return Container(
@@ -68,30 +72,28 @@ class SensorCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child:
-            isHumidity
-                ? _buildHumidityContent(
-                  value,
-                  displayValue,
-                  statusColor,
-                  statusText,
-                )
-                : _buildSoilContent(
-                  value,
-                  displayValue,
-                  statusColor,
-                  statusText,
-                ),
+        isHumidity
+            ? _buildHumidityContent(
+          value,
+          displayValue,
+          statusColor,
+          statusText,
+        )
+            : _buildSoilContent(
+          value,
+          displayValue,
+          statusColor,
+          statusText,
+        ),
       ),
     );
   }
 
   // Soil moisture: circular gauge with animated progress and percentage
-  Widget _buildSoilContent(
-    double value,
-    int displayValue,
-    Color statusColor,
-    String statusText,
-  ) {
+  Widget _buildSoilContent(double value,
+      int displayValue,
+      Color statusColor,
+      String statusText,) {
     return Column(
       children: [
         // Title row
@@ -112,7 +114,8 @@ class SensorCard extends StatelessWidget {
         const SizedBox(height: 12),
         // Animated circular gauge + percentage
         TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.0, end: value / 100),
+          tween: Tween<double>(
+              begin: 0.0, end: unavailable ? 0.0 : value / 100),
           duration: const Duration(milliseconds: 500),
           builder: (context, animatedValue, child) {
             final animatedPercent = (animatedValue * 100).toInt();
@@ -135,7 +138,7 @@ class SensorCard extends StatelessWidget {
                 Column(
                   children: [
                     Text(
-                      '$animatedPercent',
+                      (unavailable ? '--' : '$animatedPercent'),
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -191,12 +194,10 @@ class SensorCard extends StatelessWidget {
   }
 
   // Humidity card: animated horizontal bar and percentage
-  Widget _buildHumidityContent(
-    double value,
-    int displayValue,
-    Color statusColor,
-    String statusText,
-  ) {
+  Widget _buildHumidityContent(double value,
+      int displayValue,
+      Color statusColor,
+      String statusText,) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -237,7 +238,8 @@ class SensorCard extends StatelessWidget {
         const SizedBox(height: 12),
         // Animated percentage + progress bar
         TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.0, end: value / 100),
+          tween: Tween<double>(begin: 0.0, end: unavailable ? 0.0 : value /
+              100),
           duration: const Duration(milliseconds: 500),
           builder: (context, animatedValue, child) {
             final animatedPercent = (animatedValue * 100).toInt();
@@ -247,7 +249,7 @@ class SensorCard extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: '$animatedPercent',
+                        text: (unavailable ? '--' : '$animatedPercent'),
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,

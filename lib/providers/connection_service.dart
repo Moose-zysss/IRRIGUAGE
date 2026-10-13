@@ -15,6 +15,8 @@ class ConnectionService extends ChangeNotifier {
 
   bool get isConnected => _isConnected;
 
+  bool get isBluetooth => _connectionMethod == 'bluetooth';
+
   String get connectedDeviceId => _connectedDeviceId;
 
   String get connectionMethod => _connectionMethod;
@@ -31,6 +33,14 @@ class ConnectionService extends ChangeNotifier {
     _isConnected = _prefs?.getBool('isConnected') ?? false;
     _connectedDeviceId = _prefs?.getString('connectedDeviceId') ?? '';
     _connectionMethod = _prefs?.getString('connectionMethod') ?? '';
+    // A Bluetooth link cannot survive an app restart. It must be re-established
+    // and re-verified on the connection screen, so never restore it as connected.
+    if (_connectionMethod == 'bluetooth') {
+      _isConnected = false;
+      _connectedDeviceId = '';
+      _connectionMethod = '';
+      _saveToPrefs();
+    }
     if (_isConnected) {
       notifyListeners();
     }

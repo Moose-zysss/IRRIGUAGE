@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:irriguage/providers/connection_service.dart';
+import 'package:irriguage/services/ble_gateway_service.dart';
 
 import 'gradient_background.dart';
 
@@ -18,14 +21,37 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   final TextEditingController _deviceIdController = TextEditingController();
 
   bool _isScanning = false;
-  final List<String> _availableDevices = [];
-  String? _selectedDevice;
+  final List<BleScanResult> _availableDevices = [];
+  String? _selectedDevice; // BLE platform id of the chosen gateway
   bool _isConnecting = false;
+  String? _bleStatusText;
+  StreamSubscription<List<BleScanResult>>? _scanSub;
+
+  @override
+  void initState() {
+    super.initState();
+    BleGatewayService().addListener(_onBleState);
+  }
 
   @override
   void dispose() {
+    _scanSub?.cancel();
+    BleGatewayService().removeListener(_onBleState);
     _deviceIdController.dispose();
     super.dispose();
+  }
+
+  void _onBleState() {
+    if (!mounted || !_isConnecting || _connectionMethod != 'bluetooth') return;
+    final text = switch (BleGatewayService().state) {
+      BleLinkState.connecting => 'Connecting...',
+      BleLinkState.verifying => 'Verifying gateway...',
+      BleLinkState.pairing => 'Pairing - enter PIN',
+      _ => null,
+    };
+    if (text != null && text != _bleStatusText) {
+      setState(() => _bleStatusText = text);
+    }
   }
 
   // Check internet connectivity
@@ -39,16 +65,87 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     setState(() {
       _isScanning = true;
       _availableDevices.clear();
+      _selectedDevice = null;
     });
-    await Future.delayed(const Duration(seconds: 2));
+
+    try {
+      await BleGatewayService().ensureReady();
+    } on BleException catch (e) {
+      if (!mounted) return;
+      setState(() => _isScanning = false);
+      _showSnackBar(e.message);
+      return;
+    }
+
+    await _scanSub?.cancel();
+    _scanSub = BleGatewayService().scanForGateways().listen(
+          (list) {
+        if (!mounted) return;
+        setState(() {
+          _availableDevices
+            ..clear()
+            ..addAll(list);
+        });
+      },
+      onError: (Object e) {
+        if (!mounted) return;
+        setState(() => _isScanning = false);
+        _showSnackBar(e.toString());
+      },
+      onDone: () {
+        if (!mounted) return;
+        setState(() => _isScanning = false);
+      },
+    );
+  }
+
+  // Bluetooth is a local, independent flow: no internet and no Firestore.
+  // It succeeds only after the gateway itself reported the entered Device ID.
+  Future<void> _connectBluetooth(String deviceId) async {
+    final bleId = _selectedDevice;
+    if (bleId == null) {
+      _showSnackBar('Please select a Bluetooth device');
+      return;
+    }
+
+    await _scanSub?.cancel();
+    _scanSub = null;
     setState(() {
-      _availableDevices.addAll([
-        'Irrigation-AB12 (78:9A:BC:DE:F0:12)',
-        'SmartValve-XY34 (56:78:90:AB:CD:EF)',
-        'WaterSense-GH56 (12:34:56:78:90:AB)',
-      ]);
       _isScanning = false;
+      _isConnecting = true;
+      _bleStatusText = 'Connecting...';
     });
+
+    final name =
+        _availableDevices
+            .where((d) => d.id == bleId)
+            .map((d) => d.name)
+            .firstOrNull ??
+            'Irrigauge gateway';
+
+    try {
+      await BleGatewayService().ensureReady();
+      final info = await BleGatewayService().connectAndVerify(
+        bleDeviceId: bleId,
+        expectedGatewayId: deviceId,
+      );
+      // Only now is the link real and the identity verified.
+      ConnectionService().connect(info.id, 'bluetooth');
+      if (!mounted) return;
+      setState(() {
+        _isConnecting = false;
+        _bleStatusText = null;
+      });
+      _showSuccessDialog(
+          info.id, 'Bluetooth: $name (firmware ${info.firmware})');
+    } on BleException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isConnecting = false;
+        _bleStatusText = null;
+      });
+      _showSnackBar(e.message);
+    }
   }
 
   // Validate the device ID in Firestore
@@ -70,6 +167,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     final deviceId = _deviceIdController.text.trim();
     if (deviceId.isEmpty) {
       _showSnackBar('Please enter a Device ID');
+      return;
+    }
+
+    if (_connectionMethod == 'bluetooth') {
+      await _connectBluetooth(deviceId);
       return;
     }
 
@@ -96,17 +198,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
 
     // 3. Proceed with connection (device exists and we're online)
-    String identifier;
-    if (_connectionMethod == 'bluetooth') {
-      if (_selectedDevice == null) {
-        setState(() => _isConnecting = false);
-        _showSnackBar('Please select a Bluetooth device');
-        return;
-      }
-      identifier = _selectedDevice!;
-    } else {
-      identifier = 'Remote access via ID: $deviceId';
-    }
+    final identifier = 'Remote access via ID: $deviceId';
 
     // Save connection state globally
     ConnectionService().connect(deviceId, _connectionMethod);
@@ -119,7 +211,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     showDialog(
       context: context,
       builder:
-          (ctx) => AlertDialog(
+          (ctx) =>
+          AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
             ),
@@ -223,7 +316,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                           step: '2',
                           title: 'Choose Connection Method',
                           subtitle:
-                              'Remote works anywhere; Bluetooth requires local network',
+                          'Remote works anywhere; Bluetooth works near the gateway, without internet',
                         ),
                         const SizedBox(height: 12),
                         SegmentedButton<String>(
@@ -247,16 +340,16 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                           },
                           style: ButtonStyle(
                             backgroundColor: WidgetStateProperty.resolveWith(
-                              (states) =>
-                                  states.contains(WidgetState.selected)
-                                      ? const Color(0xFF2E9E9E)
-                                      : Colors.white,
+                                  (states) =>
+                              states.contains(WidgetState.selected)
+                                  ? const Color(0xFF2E9E9E)
+                                  : Colors.white,
                             ),
                             foregroundColor: WidgetStateProperty.resolveWith(
-                              (states) =>
-                                  states.contains(WidgetState.selected)
-                                      ? Colors.white
-                                      : const Color(0xFF2E9E9E),
+                                  (states) =>
+                              states.contains(WidgetState.selected)
+                                  ? Colors.white
+                                  : const Color(0xFF2E9E9E),
                             ),
                           ),
                         ),
@@ -286,18 +379,19 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                               ).withOpacity(0.4),
                             ),
                             icon:
-                                _isConnecting
-                                    ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                    : const Icon(Icons.link),
+                            _isConnecting
+                                ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                                : const Icon(Icons.link),
                             label: Text(
-                              _isConnecting ? 'Connecting...' : 'CONNECT',
+                              _isConnecting ? (_bleStatusText ??
+                                  'Connecting...') : 'CONNECT',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -371,38 +465,39 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             border: Border.all(color: Colors.grey.shade200),
           ),
           child:
-              _isScanning
-                  ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          CircularProgressIndicator(color: Color(0xFF2E9E9E)),
-                          SizedBox(height: 12),
-                          Text('Looking for devices...'),
-                        ],
-                      ),
-                    ),
-                  )
-                  : _availableDevices.isEmpty
-                  ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: Text('No devices found. Tap "Scan".')),
-                  )
-                  : Column(
-                    children:
-                        _availableDevices.map((device) {
-                          return RadioListTile<String>(
-                            title: Text(device),
-                            value: device,
-                            groupValue: _selectedDevice,
-                            onChanged:
-                                (value) =>
-                                    setState(() => _selectedDevice = value),
-                            activeColor: const Color(0xFF2E9E9E),
-                          );
-                        }).toList(),
-                  ),
+          _isScanning
+              ? const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Column(
+                children: [
+                  CircularProgressIndicator(color: Color(0xFF2E9E9E)),
+                  SizedBox(height: 12),
+                  Text('Looking for devices...'),
+                ],
+              ),
+            ),
+          )
+              : _availableDevices.isEmpty
+              ? const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('No devices found. Tap "Scan".')),
+          )
+              : Column(
+            children:
+            _availableDevices.map((device) {
+              return RadioListTile<String>(
+                title: Text(device.name),
+                subtitle: Text('${device.id}  (${device.rssi} dBm)'),
+                value: device.id,
+                groupValue: _selectedDevice,
+                onChanged:
+                    (value) =>
+                    setState(() => _selectedDevice = value),
+                activeColor: const Color(0xFF2E9E9E),
+              );
+            }).toList(),
+          ),
         ),
       ],
     );

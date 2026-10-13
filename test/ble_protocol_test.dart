@@ -1,0 +1,302 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:irriguage/services/ble_protocol.dart';
+
+List<int> _live({
+  int ver = 1,
+  int flags = 3,
+  List<int> m = const [40, 55, 0xFF],
+  int hum = 60,
+  int pf = 0x09, // pump1 on, config rev 1
+  int age = 4,
+  List<int> seq = const [10, 11, 12],
+  int rssi = -90,
+  int snr = 7,
+}) {
+  final b = ByteData(17);
+  b.setUint8(0, ver);
+  b.setUint8(1, flags);
+  for (var i = 0; i < 3; i++) {
+    b.setUint8(2 + i, m[i]);
+  }
+  b.setUint8(5, hum);
+  b.setUint8(6, pf);
+  b.setUint16(7, age, Endian.little);
+  for (var i = 0; i < 3; i++) {
+    b.setUint16(9 + 2 * i, seq[i], Endian.little);
+  }
+  b.setInt8(15, rssi);
+  b.setInt8(16, snr);
+  return b.buffer.asUint8List();
+}
+
+List<int> _record(int w, int m, int h, int pf) {
+  final b = ByteData(7);
+  b.setUint32(0, w, Endian.little);
+  b.setUint8(4, m);
+  b.setUint8(5, h);
+  b.setUint8(6, pf);
+  return b.buffer.asUint8List();
+}
+
+void main() {
+  group('LiveSnapshot', () {
+    test('parses a normal snapshot', () {
+      final s = LiveSnapshot.parse(_live());
+      expect(s.moisture1, 40);
+      expect(s.moisture2, 55);
+      expect(s.moisture3, isNull); // 0xFF = not reporting, NOT 0
+      expect(s.humidity, 60);
+      expect(s.pump1, isTrue);
+      expect(s.pump2, isFalse);
+      expect(s.configRevApplied, 1);
+      expect(s.fresh, isTrue);
+      expect(s.ageSec, 4);
+      expect(s.rssi, -90);
+    });
+
+    test('never-received packet has no age', () {
+      final s = LiveSnapshot.parse(_live(flags: 0, age: 0xFFFF));
+      expect(s.fresh, isFalse);
+      expect(s.haveData, isFalse);
+      expect(s.ageSec, isNull);
+    });
+
+    test('stale flag is carried through', () {
+      expect(LiveSnapshot.parse(_live(flags: 2)).fresh, isFalse);
+    });
+
+    test('truncated and oversized payloads are rejected', () {
+      expect(
+        () => LiveSnapshot.parse(_live().sublist(0, 16)),
+        throwsA(isA<BleProtocolException>()),
+      );
+      expect(
+        () => LiveSnapshot.parse([..._live(), 0]),
+        throwsA(isA<BleProtocolException>()),
+      );
+      expect(
+        () => LiveSnapshot.parse(const []),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('unsupported protocol version is rejected', () {
+      expect(
+        () => LiveSnapshot.parse(_live(ver: 2)),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('out-of-range percentages become null', () {
+      final s = LiveSnapshot.parse(_live(m: const [101, 100, 0], hum: 200));
+      expect(s.moisture1, isNull);
+      expect(s.moisture2, 100);
+      expect(s.moisture3, 0); // a real 0 % reading stays a real 0
+      expect(s.humidity, isNull);
+    });
+  });
+
+  group('GatewayInfo / Settings / Status', () {
+    test('device info', () {
+      final i = GatewayInfo.parse(
+        utf8.encode('{"v":1,"id":"IRR-12345","fw":"1.7.0","stale":30}'),
+      );
+      expect(i.id, 'IRR-12345');
+      expect(i.protocol, 1);
+      expect(i.staleAfterSec, 30);
+    });
+
+    test('device info without id is rejected', () {
+      expect(
+        () => GatewayInfo.parse(utf8.encode('{"v":1}')),
+        throwsA(isA<BleProtocolException>()),
+      );
+      expect(
+        () => GatewayInfo.parse(utf8.encode('not json')),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('settings', () {
+      final s = GatewaySettings.parse(
+        utf8.encode(
+          '{"v":1,"known":true,"rev":3,"thr":45,"dur":30,"ack":false,"tries":2}',
+        ),
+      );
+      expect(s.known, isTrue);
+      expect(s.thresholdPct, 45);
+      expect(s.pumpNodeAcked, isFalse);
+    });
+
+    test('settings with impossible threshold are rejected', () {
+      expect(
+        () => GatewaySettings.parse(
+          utf8.encode(
+            '{"v":1,"known":true,"rev":1,"thr":250,"dur":30,"ack":true,"tries":0}',
+          ),
+        ),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('status', () {
+      final s = GatewayStatus.parse(
+        utf8.encode(
+          '{"v":1,"link":"WIFI","fb":true,"ntp":true,"sd":false,"hq":4,"hd":0,"up":99}',
+        ),
+      );
+      expect(s.link, 'WIFI');
+      expect(s.historyPending, 4);
+      expect(s.sdReady, isFalse);
+    });
+  });
+
+  group('settings command', () {
+    test('encodes layout and checksum', () {
+      final b = encodeSettingsCommand(
+        requestId: 7,
+        thresholdPct: 45,
+        durationS: 300,
+      );
+      expect(b.length, 7);
+      expect(b.sublist(0, 6), [1, 1, 7, 45, 300 & 0xFF, 300 >> 8]);
+      var x = 0x5A;
+      for (var i = 0; i < 6; i++) {
+        x ^= b[i];
+      }
+      expect(b[6], x);
+    });
+
+    test('invalid values never get encoded', () {
+      expect(
+        () => encodeSettingsCommand(
+          requestId: 0,
+          thresholdPct: 40,
+          durationS: 30,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => encodeSettingsCommand(
+          requestId: 1,
+          thresholdPct: 101,
+          durationS: 30,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () =>
+            encodeSettingsCommand(requestId: 1, thresholdPct: 40, durationS: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => encodeSettingsCommand(
+          requestId: 1,
+          thresholdPct: 40,
+          durationS: 901,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('CommandResult', () {
+    List<int> res(int stage, {int detail = 0}) => [
+      1,
+      9,
+      stage,
+      detail,
+      2,
+      45,
+      30,
+      0,
+    ];
+
+    test('stages map and terminal flags are right', () {
+      expect(CommandResult.parse(res(0)).isTerminal, isFalse);
+      expect(CommandResult.parse(res(2)).stage, CommandStage.accepted);
+      expect(CommandResult.parse(res(2)).isSuccess, isFalse);
+      expect(
+        CommandResult.parse(res(3, detail: 2)).stage,
+        CommandStage.sentToPump,
+      );
+      expect(CommandResult.parse(res(4)).isSuccess, isTrue);
+      expect(CommandResult.parse(res(1, detail: 4)).isTerminal, isTrue);
+      expect(CommandResult.parse(res(5, detail: 1)).stage, CommandStage.failed);
+    });
+
+    test('bad payloads rejected', () {
+      expect(
+        () => CommandResult.parse([1, 2, 3]),
+        throwsA(isA<BleProtocolException>()),
+      );
+      expect(
+        () => CommandResult.parse(res(9)),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+  });
+
+  group('history', () {
+    test('request validation', () {
+      expect(encodeHistoryRequest(requestId: 3, offset: 258, count: 10), [
+        1,
+        3,
+        2,
+        1,
+        10,
+      ]);
+      expect(
+        () => encodeHistoryRequest(requestId: 3, offset: 0, count: 11),
+        throwsArgumentError,
+      );
+      expect(
+        () => encodeHistoryRequest(requestId: 0, offset: 0, count: 1),
+        throwsArgumentError,
+      );
+    });
+
+    test('assembles pages and summary, ignores other requests', () {
+      final a = HistoryAssembler(5);
+      final page1 = [
+        1,
+        5,
+        0,
+        2,
+        0,
+        ..._record(1000, 40, 55, 1),
+        ..._record(1600, 42, 0xFF, 0),
+      ];
+      expect(a.add(page1), isFalse);
+      expect(
+        a.add([1, 6, 0, 1, 0, ..._record(9999, 1, 1, 1)]),
+        isFalse,
+      ); // other request
+      expect(a.add([1, 5, 0xFF, 0, 1, 7, 0, 2, 0]), isTrue);
+      expect(a.complete, isTrue);
+      expect(a.total, 7);
+      expect(a.next, 2);
+      expect(a.records.length, 2);
+      expect(a.records[0].windowStart, 1000);
+      expect(a.records[0].pumpOn, isTrue);
+      expect(a.records[1].averageHumidity, isNull);
+    });
+
+    test('truncated page throws', () {
+      final a = HistoryAssembler(5);
+      expect(
+        () => a.add([1, 5, 0, 2, 0, ..._record(1000, 40, 55, 1)]),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('impossible average is dropped', () {
+      final a = HistoryAssembler(5);
+      a.add([1, 5, 0, 1, 0, ..._record(1000, 150, 55, 1)]);
+      expect(a.records, isEmpty);
+    });
+  });
+}

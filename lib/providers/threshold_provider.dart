@@ -7,6 +7,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/ble_gateway_service.dart';
+import '../services/ble_protocol.dart';
 import 'connection_service.dart';
 
 class CustomPreset {
@@ -103,6 +105,29 @@ class ThresholdProvider extends ChangeNotifier {
   _firestoreSubscription;
 
   String? _listeningDeviceId;
+
+  // ============================================================
+  // BLUETOOTH (local) SETTINGS PATH
+  //
+  // Only threshold + duration exist on the gateway / pump node. The
+  // irrigation mode is an app-side setting and is NOT applied by the
+  // hardware, over BLE or remotely.
+  // ============================================================
+
+  StreamSubscription<GatewaySettings>? _bleSettingsSub;
+  StreamSubscription<CommandResult>? _bleResultSub;
+  CommandResult? _lastCommandResult;
+  String? _lastBleError;
+  bool _commandInFlight = false;
+
+  /// Latest progress of a settings change sent over Bluetooth.
+  CommandResult? get lastCommandResult => _lastCommandResult;
+
+  /// Last Bluetooth send error (null when none).
+  String? get lastBleError => _lastBleError;
+
+  bool get usingBluetooth =>
+      ConnectionService().isConnected && ConnectionService().isBluetooth;
 
   ThresholdProvider(this._prefs) {
     _loadLocalSettings();
@@ -340,10 +365,17 @@ class ThresholdProvider extends ChangeNotifier {
 
     if (connected &&
         deviceId.isNotEmpty) {
-      _startFirestoreListener(
-        deviceId,
-      );
+      if (connection.connectionMethod == 'bluetooth') {
+        _stopFirestoreListener();
+        _startBleSettings();
+      } else {
+        _stopBleSettings();
+        _startFirestoreListener(
+          deviceId,
+        );
+      }
     } else {
+      _stopBleSettings();
       _stopFirestoreListener();
     }
   }
@@ -511,6 +543,12 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   Future<void> syncSettingsToFirestore() async {
+    // Bluetooth is active: use the gateway's own configuration pipeline.
+    if (usingBluetooth) {
+      await _sendSettingsOverBle();
+      return;
+    }
+
     final connection =
     ConnectionService();
 
@@ -653,6 +691,82 @@ class ThresholdProvider extends ChangeNotifier {
   }
 
   // ============================================================
+  // BLUETOOTH SETTINGS
+  // ============================================================
+
+  void _startBleSettings() {
+    _stopBleSettings();
+    final ble = BleGatewayService();
+    _bleSettingsSub = ble.settingsStream.listen(_applyGatewaySettings);
+    _bleResultSub = ble.resultStream.listen((r) {
+      _lastCommandResult = r;
+      if (r.isTerminal) _commandInFlight = false;
+      notifyListeners();
+    });
+    final current = ble.latestSettings;
+    if (current != null) _applyGatewaySettings(current);
+  }
+
+  void _stopBleSettings() {
+    _bleSettingsSub?.cancel();
+    _bleSettingsSub = null;
+    _bleResultSub?.cancel();
+    _bleResultSub = null;
+    _commandInFlight = false;
+  }
+
+  /// Adopt what the gateway really has. Skipped while one of our own commands
+  /// is still in flight so an older echo cannot revert the user's new value.
+  void _applyGatewaySettings(GatewaySettings s) {
+    if (!s.known || _commandInFlight) return;
+
+    var changed = false;
+    final thr = s.thresholdPct.toDouble().clamp(0.0, 100.0);
+    if (_irrigationThreshold != thr) {
+      _irrigationThreshold = thr;
+      _prefs.setDouble(_irrigationKey, _irrigationThreshold);
+      changed = true;
+    }
+    final dur = s.durationS.clamp(0, 180);
+    if (_pumpDuration != dur) {
+      _pumpDuration = dur;
+      _prefs.setInt(_pumpDurationKey, _pumpDuration);
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  Future<void> _sendSettingsOverBle() async {
+    final ble = BleGatewayService();
+    _lastBleError = null;
+    _lastCommandResult = null;
+
+    if (!ble.isReady) {
+      _lastBleError = 'Not connected to the gateway over Bluetooth.';
+      notifyListeners();
+      return;
+    }
+
+    try {
+      _commandInFlight = true;
+      await ble.sendSettings(
+        thresholdPct: _irrigationThreshold.round().clamp(0, 100),
+        // The gateway rejects 0 s; the UI allows 0.
+        durationS: _pumpDuration < 1 ? 1 : _pumpDuration,
+      );
+    } on BleException catch (e) {
+      _commandInFlight = false;
+      _lastBleError = e.message;
+      debugPrint('BLE settings send failed: ${e.message}');
+      notifyListeners();
+    } on ArgumentError catch (e) {
+      _commandInFlight = false;
+      _lastBleError = 'Invalid settings: ${e.message}';
+      notifyListeners();
+    }
+  }
+
+  // ============================================================
   // DISPOSE
   // ============================================================
 
@@ -663,6 +777,7 @@ class ThresholdProvider extends ChangeNotifier {
     );
 
     _stopFirestoreListener();
+    _stopBleSettings();
 
     super.dispose();
   }

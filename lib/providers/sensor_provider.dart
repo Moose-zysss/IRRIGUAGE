@@ -6,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/ble_gateway_service.dart';
+import '../services/ble_protocol.dart';
 import '../services/notification_service.dart';
 import 'connection_service.dart';
 import 'history_provider.dart';
@@ -47,11 +49,65 @@ class SensorProvider extends ChangeNotifier {
   DateTime lastUpdated = DateTime.now();
 
   // ============================================================
+  // DATA SOURCE / FRESHNESS
+  //
+  // 'remote'    = Firestore (existing behaviour, always "valid")
+  // 'bluetooth' = local BLE link to the gateway
+  // A sensor that is not reporting is invalid (shown as "--"), never a
+  // fake 0 %. isStale is only ever true for the Bluetooth source.
+  // ============================================================
+
+  String dataSource = 'none';
+  bool sensor1Valid = true;
+  bool sensor2Valid = true;
+  bool sensor3Valid = true;
+  bool humidityValid = true;
+  bool isStale = false;
+
+  bool get isBluetoothSource => dataSource == 'bluetooth';
+
+  /// Text for the dashboard banner, null when data is live.
+  String? get staleNotice {
+    if (dataSource != 'bluetooth') return null;
+    final ble = BleGatewayService();
+    if (!ble.isReady) {
+      return ble.state == BleLinkState.reconnecting
+          ? 'Bluetooth link lost - reconnecting...'
+          : 'Bluetooth disconnected - showing last known values';
+    }
+    if (ble.gatewayQuiet) return 'Gateway is not responding';
+    if (isStale) return 'Sensors are not reporting - showing last known values';
+    return null;
+  }
+
+  bool _bleListening = false;
+  StreamSubscription<LiveSnapshot>? _bleLiveSub;
+  StreamSubscription<List<MoistureRecord>>? _bleHistorySub;
+  Timer? _bleFreshTimer;
+
+  // ============================================================
   // CALCULATED SENSOR INFORMATION
   // ============================================================
 
-  double get averageMoisture =>
-      (soilMoisture1 + soilMoisture2 + soilMoisture3) / 3;
+  // Average over the sensors that are actually reporting. With the remote
+  // source all three are always valid, so this equals the old /3 average.
+  double get averageMoisture {
+    var sum = 0.0;
+    var n = 0;
+    if (sensor1Valid) {
+      sum += soilMoisture1;
+      n++;
+    }
+    if (sensor2Valid) {
+      sum += soilMoisture2;
+      n++;
+    }
+    if (sensor3Valid) {
+      sum += soilMoisture3;
+      n++;
+    }
+    return n == 0 ? 0.0 : sum / n;
+  }
 
   bool get anyPumpActive => pump1Active || pump2Active || pump3Active;
 
@@ -92,8 +148,16 @@ class SensorProvider extends ChangeNotifier {
     final deviceId = connectionService.connectedDeviceId;
 
     if (connected && deviceId.isNotEmpty) {
-      _startFirestoreListener(deviceId);
+      if (connectionService.connectionMethod == 'bluetooth') {
+        _stopFirestoreListener();
+        _startBleSource(deviceId);
+      } else {
+        _stopBleSource(disconnectLink: true);
+        _enterRemoteSource();
+        _startFirestoreListener(deviceId);
+      }
     } else {
+      _stopBleSource(disconnectLink: true);
       _stopFirestoreListener();
 
       if (isConnected) {
@@ -125,7 +189,7 @@ class SensorProvider extends ChangeNotifier {
         .doc(deviceId);
 
     _firestoreSubscription = docRef.snapshots().listen(
-      (snapshot) {
+          (snapshot) {
         if (!snapshot.exists) {
           debugPrint('Sensor document does not exist: sensors/$deviceId');
 
@@ -199,14 +263,14 @@ class SensorProvider extends ChangeNotifier {
 
     final sensorChanged =
         soilMoisture1 != newMoisture1 ||
-        soilMoisture2 != newMoisture2 ||
-        soilMoisture3 != newMoisture3 ||
-        humidity != newHumidity;
+            soilMoisture2 != newMoisture2 ||
+            soilMoisture3 != newMoisture3 ||
+            humidity != newHumidity;
 
     final pumpChanged =
         pump1Active != newPump1 ||
-        pump2Active != newPump2 ||
-        pump3Active != newPump3;
+            pump2Active != newPump2 ||
+            pump3Active != newPump3;
 
     // Nothing changed.
     if (!sensorChanged && !pumpChanged) {
@@ -317,8 +381,8 @@ class SensorProvider extends ChangeNotifier {
   }) async {
     final anyPumpJustActivated =
         (!previousPump1 && pump1Active) ||
-        (!previousPump2 && pump2Active) ||
-        (!previousPump3 && pump3Active);
+            (!previousPump2 && pump2Active) ||
+            (!previousPump3 && pump3Active);
 
     if (!anyPumpJustActivated) {
       return;
@@ -376,11 +440,169 @@ class SensorProvider extends ChangeNotifier {
   }
 
   // ============================================================
+  // BLUETOOTH SOURCE
+  //
+  // Live values come from the gateway over BLE. Firestore is not used while
+  // this source is active, so a stale remote document can never overwrite it.
+  // ============================================================
+
+  void _enterRemoteSource() {
+    if (dataSource == 'bluetooth') {
+      // Do not carry one gateway's readings into the remote view.
+      soilMoisture1 = 0.0;
+      soilMoisture2 = 0.0;
+      soilMoisture3 = 0.0;
+      humidity = 0.0;
+    }
+    dataSource = 'remote';
+    sensor1Valid = true;
+    sensor2Valid = true;
+    sensor3Valid = true;
+    humidityValid = true;
+    isStale = false;
+  }
+
+  void _markAllUnavailable() {
+    soilMoisture1 = 0.0;
+    soilMoisture2 = 0.0;
+    soilMoisture3 = 0.0;
+    humidity = 0.0;
+    sensor1Valid = false;
+    sensor2Valid = false;
+    sensor3Valid = false;
+    humidityValid = false;
+    pump1Active = false;
+    pump2Active = false;
+    pump3Active = false;
+    isStale = true;
+  }
+
+  void _startBleSource(String deviceId) {
+    _stopBleSource(disconnectLink: false);
+
+    final ble = BleGatewayService();
+    dataSource = 'bluetooth';
+    _markAllUnavailable();
+
+    // Never show another gateway's data under this device's identity.
+    final verified = ble.gatewayId;
+    if (verified == null || verified.toLowerCase() != deviceId.toLowerCase()) {
+      debugPrint('BLE source rejected: link is not verified for $deviceId');
+      isConnected = false;
+      notifyListeners();
+      return;
+    }
+
+    _bleListening = true;
+    historyProvider.setDevice(deviceId);
+
+    ble.addListener(_onBleStateChanged);
+    _bleLiveSub = ble.liveStream.listen(_updateFromBle);
+    _bleHistorySub = ble.historyStream.listen(historyProvider.setBleRecords);
+    _bleFreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+          (_) => _onBleStateChanged(),
+    );
+
+    isConnected = ble.isReady;
+    final live = ble.latestLive;
+    if (live != null) {
+      _updateFromBle(live);
+    } else {
+      notifyListeners();
+    }
+    debugPrint('Using Bluetooth data source for $deviceId');
+  }
+
+  void _stopBleSource({required bool disconnectLink}) {
+    if (!_bleListening) return;
+    _bleListening = false;
+    _bleFreshTimer?.cancel();
+    _bleFreshTimer = null;
+    _bleLiveSub?.cancel();
+    _bleLiveSub = null;
+    _bleHistorySub?.cancel();
+    _bleHistorySub = null;
+    final ble = BleGatewayService();
+    ble.removeListener(_onBleStateChanged);
+    if (disconnectLink) {
+      ble.disconnect();
+    }
+  }
+
+  void _onBleStateChanged() {
+    if (!_bleListening) return;
+    final ble = BleGatewayService();
+    var changed = false;
+
+    if (isConnected != ble.isReady) {
+      isConnected = ble.isReady;
+      changed = true;
+    }
+    if (_recomputeBleStale()) changed = true;
+    if (changed) notifyListeners();
+  }
+
+  /// Returns true when [isStale] changed.
+  bool _recomputeBleStale() {
+    final ble = BleGatewayService();
+    final live = ble.latestLive;
+    final stale =
+        !ble.isReady || ble.gatewayQuiet || live == null || !live.fresh;
+    if (stale == isStale) return false;
+    isStale = stale;
+    return true;
+  }
+
+  void _updateFromBle(LiveSnapshot s) {
+    final previousPump1 = pump1Active;
+    final previousPump2 = pump2Active;
+    final previousPump3 = pump3Active;
+
+    soilMoisture1 = (s.moisture1 ?? 0).toDouble();
+    soilMoisture2 = (s.moisture2 ?? 0).toDouble();
+    soilMoisture3 = (s.moisture3 ?? 0).toDouble();
+    humidity = (s.humidity ?? 0).toDouble();
+    sensor1Valid = s.moisture1 != null;
+    sensor2Valid = s.moisture2 != null;
+    sensor3Valid = s.moisture3 != null;
+    humidityValid = s.humidity != null;
+
+    pump1Active = s.pump1;
+    pump2Active = s.pump2;
+    pump3Active = s.pump3;
+
+    final age = s.ageSec;
+    if (s.haveData && age != null) {
+      lastUpdated = DateTime.now().subtract(Duration(seconds: age));
+    }
+
+    isConnected = true;
+    _hasEverConnected = true;
+    _recomputeBleStale();
+
+    final pumpChanged =
+        previousPump1 != pump1Active ||
+            previousPump2 != pump2Active ||
+            previousPump3 != pump3Active;
+    if (pumpChanged) {
+      _checkPumpNotifications(
+        previousPump1: previousPump1,
+        previousPump2: previousPump2,
+        previousPump3: previousPump3,
+      );
+    }
+
+    notifyListeners();
+  }
+
+  // ============================================================
   // DISPOSE
   // ============================================================
 
   @override
   void dispose() {
+    _stopBleSource(disconnectLink: false);
     _stopFirestoreListener();
 
     ConnectionService().removeListener(_onConnectionChanged);

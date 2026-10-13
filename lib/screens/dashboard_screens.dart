@@ -41,11 +41,51 @@ class DashboardScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Bluetooth freshness banner (never shown for the remote source)
+                    Consumer<SensorProvider>(
+                      builder: (ctx, sensor, _) {
+                        final notice = sensor.staleNotice;
+                        if (notice == null) return const SizedBox.shrink();
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.orangeAccent),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.orangeAccent,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  notice,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                     // Moisture Gauge
                     Center(
                       child: Consumer<SensorProvider>(
                         builder:
-                            (ctx, sensor, _) => MoistureGauge(
+                            (ctx, sensor, _) =>
+                            MoistureGauge(
                               averageMoisture: sensor.averageMoisture,
                             ),
                       ),
@@ -60,7 +100,8 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Consumer<SensorProvider>(
                       builder:
-                          (ctx, sensor, _) => Row(
+                          (ctx, sensor, _) =>
+                          Row(
                             children: [
                               Expanded(
                                 child: SensorCard(
@@ -68,6 +109,7 @@ class DashboardScreen extends StatelessWidget {
                                   moisture: sensor.soilMoisture1,
                                   icon: Icons.sensors,
                                   pumpActive: sensor.pump1Active,
+                                  unavailable: !sensor.sensor1Valid,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -77,6 +119,7 @@ class DashboardScreen extends StatelessWidget {
                                   moisture: sensor.soilMoisture2,
                                   icon: Icons.sensors,
                                   pumpActive: sensor.pump2Active,
+                                  unavailable: !sensor.sensor2Valid,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -86,6 +129,7 @@ class DashboardScreen extends StatelessWidget {
                                   moisture: sensor.soilMoisture3,
                                   icon: Icons.sensors,
                                   pumpActive: sensor.pump3Active,
+                                  unavailable: !sensor.sensor3Valid,
                                 ),
                               ),
                             ],
@@ -101,11 +145,13 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Consumer<SensorProvider>(
                       builder:
-                          (ctx, sensor, _) => SensorCard(
+                          (ctx, sensor, _) =>
+                          SensorCard(
                             title: 'Humidity Sensor',
                             moisture: sensor.humidity,
                             icon: Icons.sensors_rounded,
                             isHumidity: true,
+                            unavailable: !sensor.humidityValid,
                           ),
                     ),
                     const SizedBox(height: 40),
