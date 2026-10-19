@@ -408,7 +408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: const Text('Version', style: TextStyle(color: Colors.white)),
             trailing: const Text(
-              '1.0.0',
+              '1.5.6',
               style: TextStyle(color: Colors.white70),
             ),
             contentPadding: EdgeInsets.zero,

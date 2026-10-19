@@ -28,7 +28,7 @@
     <application
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="irriguage"
+        android:label="Irrigauge"
         android:vmSafeMode="true"
         tools:targetApi="33">
 
