@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'shell_scope.dart';
+
 class GradientBackground extends StatefulWidget {
   final Widget child;
 
@@ -42,6 +44,9 @@ class _GradientBackgroundState extends State<GradientBackground>
 
   @override
   Widget build(BuildContext context) {
+    // Inside the swipeable pages the shell already draws one fixed background.
+    if (ShellScope.isActive(context)) return widget.child;
+
     return Container(
       width: double.infinity,
       height: double.infinity,

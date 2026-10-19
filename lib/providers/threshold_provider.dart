@@ -23,20 +23,14 @@ class CustomPreset {
   });
 
   Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'threshold': threshold,
-      'duration': duration,
-    };
+    return {'name': name, 'threshold': threshold, 'duration': duration};
   }
 
-  factory CustomPreset.fromJson(Map<String, dynamic> json,) {
+  factory CustomPreset.fromJson(Map<String, dynamic> json) {
     return CustomPreset(
       name: json['name']?.toString() ?? '',
-      threshold:
-      (json['threshold'] as num?)?.toInt() ?? 45,
-      duration:
-      (json['duration'] as num?)?.toInt() ?? 30,
+      threshold: (json['threshold'] as num?)?.toInt() ?? 45,
+      duration: (json['duration'] as num?)?.toInt() ?? 30,
     );
   }
 }
@@ -46,30 +40,26 @@ class ThresholdProvider extends ChangeNotifier {
   // LOCAL STORAGE KEYS
   // ============================================================
 
-  static const String _irrigationKey =
-      'irrigation_threshold';
+  static const String _irrigationKey = 'irrigation_threshold';
 
-  static const String _pumpDurationKey =
-      'pump_duration_seconds';
+  static const String _pumpDurationKey = 'pump_duration_seconds';
 
-  static const String _irrigationModeKey =
-      'irrigation_mode';
+  static const String _irrigationModeKey = 'irrigation_mode';
 
-  static const String _customPresetsKey =
-      'custom_presets';
+  static const String _customPresetsKey = 'custom_presets';
 
   // ============================================================
   // FIRESTORE FIELD NAMES
   // ============================================================
 
-  static const String durationField =
-      'duration';
+  // Firestore collection holding per-device settings (read AND write).
+  static const String settingsCollection = 'thresholds';
 
-  static const String thresholdPercentageField =
-      'thresholdPercentage';
+  static const String durationField = 'duration';
 
-  static const String irrigationModeField =
-      'irrigationMode';
+  static const String thresholdPercentageField = 'thresholdPercentage';
+
+  static const String irrigationModeField = 'irrigationMode';
 
   // ============================================================
   // DEFAULT VALUES
@@ -85,14 +75,11 @@ class ThresholdProvider extends ChangeNotifier {
 
   final SharedPreferences _prefs;
 
-  double _irrigationThreshold =
-      defaultThreshold;
+  double _irrigationThreshold = defaultThreshold;
 
-  int _pumpDuration =
-      defaultDuration;
+  int _pumpDuration = defaultDuration;
 
-  String _irrigationMode =
-      defaultMode;
+  String _irrigationMode = defaultMode;
 
   List<CustomPreset> _customPresets = [];
 
@@ -100,8 +87,7 @@ class ThresholdProvider extends ChangeNotifier {
   // FIRESTORE
   // ============================================================
 
-  StreamSubscription<
-      DocumentSnapshot<Map<String, dynamic>>>?
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _firestoreSubscription;
 
   String? _listeningDeviceId;
@@ -133,9 +119,7 @@ class ThresholdProvider extends ChangeNotifier {
     _loadLocalSettings();
     _loadCustomPresets();
 
-    ConnectionService().addListener(
-      _onConnectionChanged,
-    );
+    ConnectionService().addListener(_onConnectionChanged);
 
     _onConnectionChanged();
   }
@@ -145,33 +129,18 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   void _loadLocalSettings() {
-    _irrigationThreshold =
-        _prefs.getDouble(
-          _irrigationKey,
-        ) ??
-            defaultThreshold;
+    _irrigationThreshold = _prefs.getDouble(_irrigationKey) ?? defaultThreshold;
 
-    _pumpDuration =
-        _prefs.getInt(
-          _pumpDurationKey,
-        ) ??
-            defaultDuration;
+    _pumpDuration = _prefs.getInt(_pumpDurationKey) ?? defaultDuration;
 
-    _irrigationMode =
-        _prefs.getString(
-          _irrigationModeKey,
-        ) ??
-            defaultMode;
+    _irrigationMode = _prefs.getString(_irrigationModeKey) ?? defaultMode;
 
     // Safety limits.
-    _irrigationThreshold =
-        _irrigationThreshold.clamp(0.0, 100.0);
+    _irrigationThreshold = _irrigationThreshold.clamp(0.0, 100.0);
 
-    _pumpDuration =
-        _pumpDuration.clamp(0, 180);
+    _pumpDuration = _pumpDuration.clamp(0, 180);
 
-    _irrigationMode =
-        _normalizeMode(_irrigationMode);
+    _irrigationMode = _normalizeMode(_irrigationMode);
   }
 
   // ============================================================
@@ -179,10 +148,7 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   void _loadCustomPresets() {
-    final stored =
-    _prefs.getString(
-      _customPresetsKey,
-    );
+    final stored = _prefs.getString(_customPresetsKey);
 
     if (stored == null) {
       _customPresets = [];
@@ -190,22 +156,17 @@ class ThresholdProvider extends ChangeNotifier {
     }
 
     try {
-      final List<dynamic> list =
-      jsonDecode(stored);
+      final List<dynamic> list = jsonDecode(stored);
 
       _customPresets =
           list
               .map(
                 (item) =>
-                CustomPreset.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
-          )
+                    CustomPreset.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList();
     } catch (e) {
-      debugPrint(
-        'Failed to load custom presets: $e',
-      );
+      debugPrint('Failed to load custom presets: $e');
 
       _customPresets = [];
     }
@@ -213,46 +174,34 @@ class ThresholdProvider extends ChangeNotifier {
 
   void _saveCustomPresets() {
     final json = jsonEncode(
-      _customPresets
-          .map((preset) => preset.toJson())
-          .toList(),
+      _customPresets.map((preset) => preset.toJson()).toList(),
     );
 
-    _prefs.setString(
-      _customPresetsKey,
-      json,
-    );
+    _prefs.setString(_customPresetsKey, json);
   }
 
   // ============================================================
   // GETTERS
   // ============================================================
 
-  double get irrigationThreshold =>
-      _irrigationThreshold;
+  double get irrigationThreshold => _irrigationThreshold;
 
-  int get pumpDuration =>
-      _pumpDuration;
+  int get pumpDuration => _pumpDuration;
 
-  String get irrigationMode =>
-      _irrigationMode;
+  String get irrigationMode => _irrigationMode;
 
-  bool get isAutoMode =>
-      _irrigationMode == 'auto';
+  bool get isAutoMode => _irrigationMode == 'auto';
 
-  bool get isManualMode =>
-      _irrigationMode == 'manual';
+  bool get isManualMode => _irrigationMode == 'manual';
 
-  List<CustomPreset> get customPresets =>
-      List.unmodifiable(_customPresets);
+  List<CustomPreset> get customPresets => List.unmodifiable(_customPresets);
 
   // ============================================================
   // THRESHOLD SETTER
   // ============================================================
 
   set irrigationThreshold(double value) {
-    final clamped =
-    value.clamp(0.0, 100.0);
+    final clamped = value.clamp(0.0, 100.0);
 
     if (_irrigationThreshold == clamped) {
       return;
@@ -260,10 +209,7 @@ class ThresholdProvider extends ChangeNotifier {
 
     _irrigationThreshold = clamped;
 
-    _prefs.setDouble(
-      _irrigationKey,
-      _irrigationThreshold,
-    );
+    _prefs.setDouble(_irrigationKey, _irrigationThreshold);
 
     notifyListeners();
   }
@@ -273,8 +219,7 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   set pumpDuration(int value) {
-    final clamped =
-    value.clamp(0, 180);
+    final clamped = value.clamp(0, 180);
 
     if (_pumpDuration == clamped) {
       return;
@@ -282,10 +227,7 @@ class ThresholdProvider extends ChangeNotifier {
 
     _pumpDuration = clamped;
 
-    _prefs.setInt(
-      _pumpDurationKey,
-      _pumpDuration,
-    );
+    _prefs.setInt(_pumpDurationKey, _pumpDuration);
 
     notifyListeners();
   }
@@ -294,11 +236,8 @@ class ThresholdProvider extends ChangeNotifier {
   // IRRIGATION MODE
   // ============================================================
 
-  void setIrrigationMode(String mode, {
-    bool syncToFirestore = true,
-  }) {
-    final normalized =
-    _normalizeMode(mode);
+  void setIrrigationMode(String mode, {bool syncToFirestore = true}) {
+    final normalized = _normalizeMode(mode);
 
     if (_irrigationMode == normalized) {
       if (syncToFirestore) {
@@ -310,10 +249,7 @@ class ThresholdProvider extends ChangeNotifier {
 
     _irrigationMode = normalized;
 
-    _prefs.setString(
-      _irrigationModeKey,
-      _irrigationMode,
-    );
+    _prefs.setString(_irrigationModeKey, _irrigationMode);
 
     notifyListeners();
 
@@ -339,8 +275,7 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   String _normalizeMode(String mode) {
-    final normalized =
-    mode.trim().toLowerCase();
+    final normalized = mode.trim().toLowerCase();
 
     if (normalized == 'manual') {
       return 'manual';
@@ -354,25 +289,19 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   void _onConnectionChanged() {
-    final connection =
-    ConnectionService();
+    final connection = ConnectionService();
 
-    final connected =
-        connection.isConnected;
+    final connected = connection.isConnected;
 
-    final deviceId =
-        connection.connectedDeviceId;
+    final deviceId = connection.connectedDeviceId;
 
-    if (connected &&
-        deviceId.isNotEmpty) {
+    if (connected && deviceId.isNotEmpty) {
       if (connection.connectionMethod == 'bluetooth') {
         _stopFirestoreListener();
         _startBleSettings();
       } else {
         _stopBleSettings();
-        _startFirestoreListener(
-          deviceId,
-        );
+        _startFirestoreListener(deviceId);
       }
     } else {
       _stopBleSettings();
@@ -385,13 +314,12 @@ class ThresholdProvider extends ChangeNotifier {
   //
   // READS:
   //
-  // threshold/{deviceId}
+  // thresholds/{deviceId}
   //
   // ============================================================
 
-  void _startFirestoreListener(String deviceId,) {
-    if (_listeningDeviceId == deviceId &&
-        _firestoreSubscription != null) {
+  void _startFirestoreListener(String deviceId) {
+    if (_listeningDeviceId == deviceId && _firestoreSubscription != null) {
       return;
     }
 
@@ -399,77 +327,59 @@ class ThresholdProvider extends ChangeNotifier {
 
     _listeningDeviceId = deviceId;
 
-    final docRef = FirebaseFirestore
-        .instance
-        .collection('threshold')
+    final docRef = FirebaseFirestore.instance
+        .collection(settingsCollection)
         .doc(deviceId);
 
-    _firestoreSubscription =
-        docRef.snapshots().listen(
-              (snapshot) {
-            if (!snapshot.exists) {
-              debugPrint(
-                'Threshold document does not exist: '
-                    'threshold/$deviceId',
-              );
-              return;
-            }
+    _firestoreSubscription = docRef.snapshots().listen(
+      (snapshot) {
+        if (!snapshot.exists) {
+          debugPrint(
+            'Threshold document does not exist: '
+            '$settingsCollection/$deviceId',
+          );
+          return;
+        }
 
-            final data =
-            snapshot.data();
+        final data = snapshot.data();
 
-            if (data == null) {
-              return;
-            }
+        if (data == null) {
+          return;
+        }
 
-            _updateFromFirestore(
-              data,
-            );
-          },
-          onError: (error) {
-            debugPrint(
-              'Firestore threshold listener error: '
-                  '$error',
-            );
-          },
+        _updateFromFirestore(data);
+      },
+      onError: (error) {
+        debugPrint(
+          'Firestore threshold listener error: '
+          '$error',
         );
-
-    debugPrint(
-      'Listening to threshold/$deviceId',
+      },
     );
+
+    debugPrint('Listening to $settingsCollection/$deviceId');
   }
 
   // ============================================================
   // UPDATE FROM FIRESTORE
   // ============================================================
 
-  void _updateFromFirestore(Map<String, dynamic> data,) {
+  void _updateFromFirestore(Map<String, dynamic> data) {
     bool changed = false;
 
     // ------------------------------------------------------------
     // thresholdPercentage
     // ------------------------------------------------------------
 
-    if (data.containsKey(
-      thresholdPercentageField,
-    )) {
-      final value =
-      _parseInt(
-        data[thresholdPercentageField],
-      );
+    if (data.containsKey(thresholdPercentageField)) {
+      final value = _parseInt(data[thresholdPercentageField]);
 
-      final clamped =
-      value.clamp(0, 100);
+      final clamped = value.clamp(0, 100);
 
-      if (_irrigationThreshold !=
-          clamped.toDouble()) {
-        _irrigationThreshold =
-            clamped.toDouble();
+      if (_irrigationThreshold != clamped.toDouble()) {
+        _irrigationThreshold = clamped.toDouble();
 
-        _prefs.setDouble(
-          _irrigationKey,
-          _irrigationThreshold,
-        );
+        _prefs.setDouble(_irrigationKey, _irrigationThreshold);
 
         changed = true;
       }
@@ -479,24 +389,15 @@ class ThresholdProvider extends ChangeNotifier {
     // duration
     // ------------------------------------------------------------
 
-    if (data.containsKey(
-      durationField,
-    )) {
-      final value =
-      _parseInt(
-        data[durationField],
-      );
+    if (data.containsKey(durationField)) {
+      final value = _parseInt(data[durationField]);
 
-      final clamped =
-      value.clamp(0, 180);
+      final clamped = value.clamp(0, 180);
 
       if (_pumpDuration != clamped) {
         _pumpDuration = clamped;
 
-        _prefs.setInt(
-          _pumpDurationKey,
-          _pumpDuration,
-        );
+        _prefs.setInt(_pumpDurationKey, _pumpDuration);
 
         changed = true;
       }
@@ -506,23 +407,15 @@ class ThresholdProvider extends ChangeNotifier {
     // irrigationMode
     // ------------------------------------------------------------
 
-    if (data.containsKey(
-      irrigationModeField,
-    )) {
-      final mode =
-      _normalizeMode(
-        data[irrigationModeField]
-            ?.toString() ??
-            defaultMode,
+    if (data.containsKey(irrigationModeField)) {
+      final mode = _normalizeMode(
+        data[irrigationModeField]?.toString() ?? defaultMode,
       );
 
       if (_irrigationMode != mode) {
         _irrigationMode = mode;
 
-        _prefs.setString(
-          _irrigationModeKey,
-          _irrigationMode,
-        );
+        _prefs.setString(_irrigationModeKey, _irrigationMode);
 
         changed = true;
       }
@@ -538,7 +431,7 @@ class ThresholdProvider extends ChangeNotifier {
   //
   // WRITES TO:
   //
-  // threshold/{deviceId}
+  // thresholds/{deviceId}
   //
   // ============================================================
 
@@ -549,49 +442,37 @@ class ThresholdProvider extends ChangeNotifier {
       return;
     }
 
-    final connection =
-    ConnectionService();
+    final connection = ConnectionService();
 
-    final deviceId =
-        connection.connectedDeviceId;
+    final deviceId = connection.connectedDeviceId;
 
-    if (!connection.isConnected ||
-        deviceId.isEmpty) {
+    if (!connection.isConnected || deviceId.isEmpty) {
       debugPrint(
         'Cannot sync threshold settings: '
-            'no connected device.',
+        'no connected device.',
       );
 
       return;
     }
 
     try {
-      await FirebaseFirestore
-          .instance
-          .collection('thresholds')
+      await FirebaseFirestore.instance
+          .collection(settingsCollection)
           .doc(deviceId)
-          .set(
-        {
-          durationField:
-          _pumpDuration,
+          .set({
+            durationField: _pumpDuration,
 
-          thresholdPercentageField:
-          _irrigationThreshold.round(),
+            thresholdPercentageField: _irrigationThreshold.round(),
 
-          irrigationModeField:
-          _irrigationMode,
-        },
-        SetOptions(merge: true),
-      );
+            irrigationModeField: _irrigationMode,
+          }, SetOptions(merge: true));
 
       debugPrint(
         'Threshold settings synced to '
-            'threshold/$deviceId',
+        '$settingsCollection/$deviceId',
       );
     } catch (e) {
-      debugPrint(
-        'Failed to sync threshold settings: $e',
-      );
+      debugPrint('Failed to sync threshold settings: $e');
     }
   }
 
@@ -600,29 +481,17 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   Future<void> resetToDefaults() async {
-    _irrigationThreshold =
-        defaultThreshold;
+    _irrigationThreshold = defaultThreshold;
 
-    _pumpDuration =
-        defaultDuration;
+    _pumpDuration = defaultDuration;
 
-    _irrigationMode =
-        defaultMode;
+    _irrigationMode = defaultMode;
 
-    await _prefs.setDouble(
-      _irrigationKey,
-      _irrigationThreshold,
-    );
+    await _prefs.setDouble(_irrigationKey, _irrigationThreshold);
 
-    await _prefs.setInt(
-      _pumpDurationKey,
-      _pumpDuration,
-    );
+    await _prefs.setInt(_pumpDurationKey, _pumpDuration);
 
-    await _prefs.setString(
-      _irrigationModeKey,
-      _irrigationMode,
-    );
+    await _prefs.setString(_irrigationModeKey, _irrigationMode);
 
     notifyListeners();
 
@@ -633,7 +502,7 @@ class ThresholdProvider extends ChangeNotifier {
   // CUSTOM PRESETS
   // ============================================================
 
-  void addCustomPreset(CustomPreset preset,) {
+  void addCustomPreset(CustomPreset preset) {
     _customPresets.add(preset);
 
     _saveCustomPresets();
@@ -641,9 +510,8 @@ class ThresholdProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeCustomPreset(int index,) {
-    if (index < 0 ||
-        index >= _customPresets.length) {
+  void removeCustomPreset(int index) {
+    if (index < 0 || index >= _customPresets.length) {
       return;
     }
 
@@ -772,9 +640,7 @@ class ThresholdProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    ConnectionService().removeListener(
-      _onConnectionChanged,
-    );
+    ConnectionService().removeListener(_onConnectionChanged);
 
     _stopFirestoreListener();
     _stopBleSettings();

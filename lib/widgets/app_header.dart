@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:irriguage/providers/connection_service.dart';
 
 import 'connection_screen.dart';
+import 'shell_scope.dart';
 
 class AppHeader extends StatelessWidget {
   final String title;
@@ -10,6 +11,9 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Inside the swipeable pages the shell already shows one fixed header.
+    if (ShellScope.isActive(context)) return const SizedBox.shrink();
+
     final statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Container(

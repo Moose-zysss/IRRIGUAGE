@@ -126,12 +126,11 @@ class ChartPeriod {
   final DateTime start;
   final DateTime end;
 
-  static int maxOffsetFor(ChartRange r) =>
-      switch (r) {
-        ChartRange.day => 90,
-        ChartRange.week => 52,
-        ChartRange.month => 24,
-      };
+  static int maxOffsetFor(ChartRange r) => switch (r) {
+    ChartRange.day => 90,
+    ChartRange.week => 52,
+    ChartRange.month => 24,
+  };
 
   int get maxOffset => maxOffsetFor(range);
 
@@ -141,36 +140,29 @@ class ChartPeriod {
 
   String get key => '${range.name}|${start.millisecondsSinceEpoch}';
 
-  double get spanMinutes =>
-      end
-          .difference(start)
-          .inMinutes
-          .toDouble();
+  double get spanMinutes => end.difference(start).inMinutes.toDouble();
 
   /// Chart resolution: raw 10-minute windows for a day, hourly averages for a
   /// week and 6-hour averages for a month, so long ranges stay readable.
-  Duration get bucket =>
-      switch (range) {
-        ChartRange.day => windowLength10,
-        ChartRange.week => const Duration(hours: 1),
-        ChartRange.month => const Duration(hours: 6),
-      };
+  Duration get bucket => switch (range) {
+    ChartRange.day => windowLength10,
+    ChartRange.week => const Duration(hours: 1),
+    ChartRange.month => const Duration(hours: 6),
+  };
 
   /// Points further apart than this are not joined by a line (missing data).
-  Duration get joinGap =>
-      switch (range) {
-        ChartRange.day => const Duration(minutes: 35),
-        ChartRange.week => const Duration(hours: 3),
-        ChartRange.month => const Duration(hours: 14),
-      };
+  Duration get joinGap => switch (range) {
+    ChartRange.day => const Duration(minutes: 35),
+    ChartRange.week => const Duration(hours: 3),
+    ChartRange.month => const Duration(hours: 14),
+  };
 
   /// Distance between x-axis labels, in minutes.
-  double get tickMinutes =>
-      switch (range) {
-        ChartRange.day => 240,
-        ChartRange.week => 1440,
-        ChartRange.month => 7 * 1440,
-      };
+  double get tickMinutes => switch (range) {
+    ChartRange.day => 240,
+    ChartRange.week => 1440,
+    ChartRange.month => 7 * 1440,
+  };
 
   static const Duration windowLength10 = Duration(minutes: 10);
 
@@ -197,8 +189,7 @@ class ChartPeriod {
       case ChartRange.day:
         return DateFormat('MMM d, y').format(start);
       case ChartRange.week:
-        return '${DateFormat('MMM d').format(start)} – ${DateFormat('MMM d, y')
-            .format(last)}';
+        return '${DateFormat('MMM d').format(start)} – ${DateFormat('MMM d, y').format(last)}';
       case ChartRange.month:
         return DateFormat('MMMM y').format(start);
     }
@@ -226,27 +217,25 @@ class ChartBucket {
   DateTime get center => start.add(end.difference(start) ~/ 2);
 }
 
-List<ChartBucket> buildBuckets(List<MoistureRecord> records,
-    ChartPeriod period,) {
+List<ChartBucket> buildBuckets(
+  List<MoistureRecord> records,
+  ChartPeriod period,
+) {
   if (records.isEmpty) return const [];
   final minutes = period.bucket.inMinutes;
   final groups = <int, List<MoistureRecord>>{};
   for (final r in records) {
-    var i = r.windowStart
-        .difference(period.start)
-        .inMinutes ~/ minutes;
+    var i = r.windowStart.difference(period.start).inMinutes ~/ minutes;
     if (i < 0) i = 0;
     (groups[i] ??= <MoistureRecord>[]).add(r);
   }
-  final keys = groups.keys.toList()
-    ..sort();
+  final keys = groups.keys.toList()..sort();
   return [
     for (final k in keys)
-          () {
+      () {
         final g = groups[k]!;
         final start = period.start.add(Duration(minutes: k * minutes));
-        double m = 0,
-            h = 0;
+        double m = 0, h = 0;
         int hc = 0;
         bool pump = false;
         for (final r in g) {
@@ -285,9 +274,8 @@ class HistoryProvider extends ChangeNotifier {
     String deviceId = '',
     this.collection = 'history',
     this.subcollection = 'records',
-  })
-      : _db = firestore ?? FirebaseFirestore.instance,
-        _deviceId = deviceId {
+  }) : _db = firestore ?? FirebaseFirestore.instance,
+       _deviceId = deviceId {
     if (_deviceId.isEmpty) {
       _loading = false; // wait for setDevice()
     } else {
@@ -296,7 +284,7 @@ class HistoryProvider extends ChangeNotifier {
     // Re-evaluate "x minutes ago", staleness and the rolling 24 h window.
     _ticker = Timer.periodic(
       const Duration(minutes: 1),
-          (_) => notifyListeners(),
+      (_) => notifyListeners(),
     );
   }
 
@@ -308,7 +296,8 @@ class HistoryProvider extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
   Timer? _ticker;
 
-  List<MoistureRecord> _records = const []; // ascending by timestamp
+  List<MoistureRecord> _records = const []; // merged view, ascending
+  List<MoistureRecord> _cloudRecords = const []; // Firestore only
 
   // Records read from the gateway over Bluetooth (not yet uploaded to the
   // cloud). Merged by id (= window start, same as the Firestore document id),
@@ -326,7 +315,8 @@ class HistoryProvider extends ChangeNotifier {
   /// Called by SensorProvider with the gateway's pending records (BLE source).
   void setBleRecords(List<MoistureRecord> records) {
     _bleRecords = records;
-    _records = _withBle(_records);
+    // Rebuild from the cloud list so dropped / uploaded BLE records vanish.
+    _records = _withBle(_cloudRecords);
     notifyListeners();
   }
 
@@ -352,6 +342,7 @@ class HistoryProvider extends ChangeNotifier {
     if (id.isEmpty || id == _deviceId) return;
     _deviceId = id;
     _records = const [];
+    _cloudRecords = const [];
     _bleRecords = const [];
     _cache.clear();
     _inflight.clear();
@@ -380,9 +371,9 @@ class HistoryProvider extends ChangeNotifier {
         .doc(_deviceId)
         .collection(subcollection)
         .where(
-      'historyTimeStamp',
-      isGreaterThanOrEqualTo: Timestamp.fromDate(since),
-    )
+          'historyTimeStamp',
+          isGreaterThanOrEqualTo: Timestamp.fromDate(since),
+        )
         .orderBy('historyTimeStamp');
   }
 
@@ -405,6 +396,7 @@ class HistoryProvider extends ChangeNotifier {
       if (r != null) list.add(r);
     }
     list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    _cloudRecords = list;
     _records = _withBle(list);
     _loading = false;
     _error = null;
@@ -436,7 +428,7 @@ class HistoryProvider extends ChangeNotifier {
       _records
           .where(
             (r) => r.timestamp.isAfter(p.start) && !r.timestamp.isAfter(p.end),
-      )
+          )
           .toList();
 
   /// One-off read of a period. Past periods are cached for the session;
@@ -451,27 +443,27 @@ class HistoryProvider extends ChangeNotifier {
     if (!force && cached != null) {
       final fresh =
           !p.includesNow ||
-              DateTime.now().difference(cached.at) < const Duration(minutes: 2);
+          DateTime.now().difference(cached.at) < const Duration(minutes: 2);
       if (fresh) return Future.value(cached.records);
     }
     if (!force && _inflight.containsKey(key)) return _inflight[key]!;
 
     final future = () async {
       final snap =
-      await _db
-          .collection(collection)
-          .doc(_deviceId)
-          .collection(subcollection)
-          .where(
-        'historyTimeStamp',
-        isGreaterThan: Timestamp.fromDate(p.start),
-      )
-          .where(
-        'historyTimeStamp',
-        isLessThanOrEqualTo: Timestamp.fromDate(p.end),
-      )
-          .orderBy('historyTimeStamp')
-          .get();
+          await _db
+              .collection(collection)
+              .doc(_deviceId)
+              .collection(subcollection)
+              .where(
+                'historyTimeStamp',
+                isGreaterThan: Timestamp.fromDate(p.start),
+              )
+              .where(
+                'historyTimeStamp',
+                isLessThanOrEqualTo: Timestamp.fromDate(p.end),
+              )
+              .orderBy('historyTimeStamp')
+              .get();
       final list = <MoistureRecord>[];
       for (final d in snap.docs) {
         final r = MoistureRecord.fromMap(d.id, d.data());
@@ -506,12 +498,9 @@ class HistoryProvider extends ChangeNotifier {
     final r = last24h;
     if (r.isEmpty) return null;
 
-    double sum = 0,
-        humSum = 0;
-    int humCount = 0,
-        pump = 0;
-    var lo = r.first,
-        hi = r.first;
+    double sum = 0, humSum = 0;
+    int humCount = 0, pump = 0;
+    var lo = r.first, hi = r.first;
     DateTime? lastPump;
     for (final x in r) {
       sum += x.averageMoisture;

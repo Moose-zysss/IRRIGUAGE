@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/app_header.dart';
+import '../widgets/gradient_background.dart';
+import '../widgets/shell_scope.dart';
 import 'dashboard_screens.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
@@ -15,10 +18,11 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen>
-    with SingleTickerProviderStateMixin {
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
   late final List<Widget> _screens;
+  final PageController _pageController = PageController();
+  bool _isAnimating = false; // ignore onPageChanged while a tap-animation runs
 
   @override
   void initState() {
@@ -32,64 +36,112 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     // No need to call startRecording – SensorProvider already adds records to HistoryProvider
   }
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   void _onTap(int index) {
     if (_selectedIndex == index) return;
-    setState(() {
-      _selectedIndex = index;
-    });
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
+    _isAnimating = true;
+    _pageController
+        .animateToPage(
+          index,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        )
+        .whenComplete(() => _isAnimating = false);
+  }
+
+  void _onPageChanged(int index) {
+    if (_isAnimating || _selectedIndex == index) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBody: true,
-      body: _screens[_selectedIndex],
-      bottomNavigationBar: Container(
-        margin: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2E9E9E), Color(0xFF1E6A6F), Color(0xFF0B3B3F)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(32),
-            topRight: Radius.circular(32),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 10,
-              offset: const Offset(0, -4),
+    // Fixed background + fixed header; only the page contents slide.
+    return GradientBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        resizeToAvoidBottomInset: false,
+        // keep the nav bar under the keyboard
+        body: Column(
+          children: [
+            const AppHeader(),
+            Expanded(
+              child: ShellScope(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true, // header already handles the status bar
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: _onPageChanged,
+                    physics: const BouncingScrollPhysics(),
+                    children: [
+                      for (final screen in _screens) _KeepAlive(child: screen),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),
-        child: SafeArea(
-          top: false,
-          bottom: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildNavItem(
-                  icon: Icons.speed_rounded,
-                  label: 'Dashboard',
-                  index: 0,
-                ),
-                _buildNavItem(
-                  icon: Icons.adjust_rounded,
-                  label: 'Threshold',
-                  index: 1,
-                ),
-                _buildNavItem(icon: Icons.history, label: 'History', index: 2),
-                _buildNavItem(
-                  icon: Icons.settings,
-                  label: 'Settings',
-                  index: 3,
-                ),
-              ],
+        bottomNavigationBar: Container(
+          margin: EdgeInsets.zero,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2E9E9E), Color(0xFF1E6A6F), Color(0xFF0B3B3F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(32),
+              topRight: Radius.circular(32),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 10,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            bottom: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildNavItem(
+                    icon: Icons.speed_rounded,
+                    label: 'Dashboard',
+                    index: 0,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.adjust_rounded,
+                    label: 'Threshold',
+                    index: 1,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.history,
+                    label: 'History',
+                    index: 2,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.settings,
+                    label: 'Settings',
+                    index: 3,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -158,5 +210,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         ),
       ),
     );
+  }
+}
+
+/// Keeps each tab's state alive while it is swiped off-screen.
+class _KeepAlive extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlive({required this.child});
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

@@ -51,7 +51,7 @@ class SensorProvider extends ChangeNotifier {
   // ============================================================
   // DATA SOURCE / FRESHNESS
   //
-  // 'remote'    = Firestore (existing behaviour, always "valid")
+  // 'remote'    = Firestore (a field is valid only once it has been received)
   // 'bluetooth' = local BLE link to the gateway
   // A sensor that is not reporting is invalid (shown as "--"), never a
   // fake 0 %. isStale is only ever true for the Bluetooth source.
@@ -157,15 +157,11 @@ class SensorProvider extends ChangeNotifier {
         _startFirestoreListener(deviceId);
       }
     } else {
+      // _stopFirestoreListener() clears isConnected and the pump flags, so
+      // always notify; checking isConnected afterwards would never fire.
       _stopBleSource(disconnectLink: true);
       _stopFirestoreListener();
-
-      if (isConnected) {
-        isConnected = false;
-        notifyListeners();
-      } else {
-        isConnected = false;
-      }
+      notifyListeners();
     }
   }
 
@@ -189,7 +185,7 @@ class SensorProvider extends ChangeNotifier {
         .doc(deviceId);
 
     _firestoreSubscription = docRef.snapshots().listen(
-          (snapshot) {
+      (snapshot) {
         if (!snapshot.exists) {
           debugPrint('Sensor document does not exist: sensors/$deviceId');
 
@@ -251,26 +247,40 @@ class SensorProvider extends ChangeNotifier {
   // ============================================================
 
   void _updateFromSnapshot(Map<String, dynamic> data) {
-    final newMoisture1 = _parseDouble(data['sensor1_moisture']);
-    final newMoisture2 = _parseDouble(data['sensor2_moisture']);
-    final newMoisture3 = _parseDouble(data['sensor3_moisture']);
-    final newHumidity = _parseDouble(data['humidity']);
+    // A missing / unparsable field is "not reporting" (shown as "--"),
+    // never a fake 0 %.
+    final raw1 = _parseDoubleOrNull(data['sensor1_moisture']);
+    final raw2 = _parseDoubleOrNull(data['sensor2_moisture']);
+    final raw3 = _parseDoubleOrNull(data['sensor3_moisture']);
+    final rawHum = _parseDoubleOrNull(data['humidity']);
+
+    final newMoisture1 = raw1 ?? 0.0;
+    final newMoisture2 = raw2 ?? 0.0;
+    final newMoisture3 = raw3 ?? 0.0;
+    final newHumidity = rawHum ?? 0.0;
 
     // Actual pump status from Firestore (never calculated from moisture).
     final newPump1 = _parseBool(data['pump1_active']);
     final newPump2 = _parseBool(data['pump2_active']);
     final newPump3 = _parseBool(data['pump3_active']);
 
+    final validityChanged =
+        sensor1Valid != (raw1 != null) ||
+        sensor2Valid != (raw2 != null) ||
+        sensor3Valid != (raw3 != null) ||
+        humidityValid != (rawHum != null);
+
     final sensorChanged =
+        validityChanged ||
         soilMoisture1 != newMoisture1 ||
-            soilMoisture2 != newMoisture2 ||
-            soilMoisture3 != newMoisture3 ||
-            humidity != newHumidity;
+        soilMoisture2 != newMoisture2 ||
+        soilMoisture3 != newMoisture3 ||
+        humidity != newHumidity;
 
     final pumpChanged =
         pump1Active != newPump1 ||
-            pump2Active != newPump2 ||
-            pump3Active != newPump3;
+        pump2Active != newPump2 ||
+        pump3Active != newPump3;
 
     // Nothing changed.
     if (!sensorChanged && !pumpChanged) {
@@ -286,6 +296,10 @@ class SensorProvider extends ChangeNotifier {
     soilMoisture2 = newMoisture2;
     soilMoisture3 = newMoisture3;
     humidity = newHumidity;
+    sensor1Valid = raw1 != null;
+    sensor2Valid = raw2 != null;
+    sensor3Valid = raw3 != null;
+    humidityValid = rawHum != null;
 
     pump1Active = newPump1;
     pump2Active = newPump2;
@@ -310,20 +324,16 @@ class SensorProvider extends ChangeNotifier {
   // DOUBLE PARSER
   // ============================================================
 
-  double _parseDouble(dynamic value) {
-    if (value == null) {
-      return 0.0;
-    }
-
+  double? _parseDoubleOrNull(dynamic value) {
     if (value is num) {
       return value.toDouble();
     }
 
     if (value is String) {
-      return double.tryParse(value) ?? 0.0;
+      return double.tryParse(value);
     }
 
-    return 0.0;
+    return null;
   }
 
   // ============================================================
@@ -381,8 +391,8 @@ class SensorProvider extends ChangeNotifier {
   }) async {
     final anyPumpJustActivated =
         (!previousPump1 && pump1Active) ||
-            (!previousPump2 && pump2Active) ||
-            (!previousPump3 && pump3Active);
+        (!previousPump2 && pump2Active) ||
+        (!previousPump3 && pump3Active);
 
     if (!anyPumpJustActivated) {
       return;
@@ -455,10 +465,12 @@ class SensorProvider extends ChangeNotifier {
       humidity = 0.0;
     }
     dataSource = 'remote';
-    sensor1Valid = true;
-    sensor2Valid = true;
-    sensor3Valid = true;
-    humidityValid = true;
+    // Invalid until the first Firestore snapshot arrives, so the UI shows
+    // "--" instead of 0 %.
+    sensor1Valid = false;
+    sensor2Valid = false;
+    sensor3Valid = false;
+    humidityValid = false;
     isStale = false;
   }
 
@@ -501,7 +513,7 @@ class SensorProvider extends ChangeNotifier {
     _bleHistorySub = ble.historyStream.listen(historyProvider.setBleRecords);
     _bleFreshTimer = Timer.periodic(
       const Duration(seconds: 5),
-          (_) => _onBleStateChanged(),
+      (_) => _onBleStateChanged(),
     );
 
     isConnected = ble.isReady;
@@ -583,8 +595,8 @@ class SensorProvider extends ChangeNotifier {
 
     final pumpChanged =
         previousPump1 != pump1Active ||
-            previousPump2 != pump2Active ||
-            previousPump3 != pump3Active;
+        previousPump2 != pump2Active ||
+        previousPump3 != pump3Active;
     if (pumpChanged) {
       _checkPumpNotifications(
         previousPump1: previousPump1,
