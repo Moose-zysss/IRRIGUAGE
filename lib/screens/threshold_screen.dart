@@ -294,7 +294,10 @@ class ThresholdScreen extends StatelessWidget {
               IconButton(
                 onPressed: onReset,
                 tooltip: 'Reset to defaults',
-                icon: const Icon(Icons.restore, color: Colors.greenAccent),
+                icon: const Icon(
+                  Icons.restart_alt_rounded,
+                  color: Colors.greenAccent,
+                ),
                 iconSize: 26 * scale,
                 splashRadius: 22 * scale,
               ),

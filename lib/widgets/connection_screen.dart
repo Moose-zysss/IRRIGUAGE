@@ -3,10 +3,27 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:irriguage/providers/connection_service.dart';
 import 'package:irriguage/services/ble_gateway_service.dart';
 
+import '../screens/qr_scanner_screen.dart';
 import 'gradient_background.dart';
+
+/// Design tokens shared by this screen. Keep in sync with the rest of the app.
+class _T {
+  static const teal = Color(0xFF2E9E9E);
+  static const tealTint = Color(0xFFE8F5F5);
+  static const ink = Color(0xFF1F2933);
+  static const muted = Color(0xFF6B7782);
+  static const surface = Color(0xFFF7F9FA);
+  static const border = Color(0xFFE3E8EB);
+
+  static const rField = 16.0;
+  static const rCard = 16.0;
+  static const rButton = 28.0;
+  static const rSheet = 40.0;
+}
 
 class ConnectionScreen extends StatefulWidget {
   const ConnectionScreen({super.key});
@@ -41,6 +58,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     super.dispose();
   }
 
+  // ───────────────────────────── Logic ─────────────────────────────
+
   void _onBleState() {
     if (!mounted || !_isConnecting || _connectionMethod != 'bluetooth') return;
     final text = switch (BleGatewayService().state) {
@@ -54,10 +73,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
-  // Check internet connectivity
   Future<bool> _hasInternet() async {
-    final connectivity = Connectivity();
-    final result = await connectivity.checkConnectivity();
+    final result = await Connectivity().checkConnectivity();
     return result != ConnectivityResult.none;
   }
 
@@ -73,13 +90,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     } on BleException catch (e) {
       if (!mounted) return;
       setState(() => _isScanning = false);
-      _showSnackBar(e.message);
+      _showError(e.message);
       return;
     }
 
     await _scanSub?.cancel();
     _scanSub = BleGatewayService().scanForGateways().listen(
-          (list) {
+      (list) {
         if (!mounted) return;
         setState(() {
           _availableDevices
@@ -90,7 +107,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       onError: (Object e) {
         if (!mounted) return;
         setState(() => _isScanning = false);
-        _showSnackBar(e.toString());
+        _showError(e.toString());
       },
       onDone: () {
         if (!mounted) return;
@@ -104,7 +121,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   Future<void> _connectBluetooth(String deviceId) async {
     final bleId = _selectedDevice;
     if (bleId == null) {
-      _showSnackBar('Please select a Bluetooth device');
+      _showError('Please select a Bluetooth device');
       return;
     }
 
@@ -121,7 +138,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             .where((d) => d.id == bleId)
             .map((d) => d.name)
             .firstOrNull ??
-            'Irrigauge gateway';
+        'Irrigauge gateway';
 
     try {
       await BleGatewayService().ensureReady();
@@ -137,36 +154,40 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         _bleStatusText = null;
       });
       _showSuccessDialog(
-          info.id, 'Bluetooth: $name (firmware ${info.firmware})');
+        info.id,
+        'Bluetooth: $name (firmware ${info.firmware})',
+      );
     } on BleException catch (e) {
       if (!mounted) return;
       setState(() {
         _isConnecting = false;
         _bleStatusText = null;
       });
-      _showSnackBar(e.message);
+      _showError(e.message);
     }
   }
 
-  // Validate the device ID in Firestore
   // Returns: 0 = not found, 1 = found, -1 = error (network)
   Future<int> _validateDeviceInFirestore(String deviceId) async {
     try {
-      final docRef = FirebaseFirestore.instance
-          .collection('sensors')
-          .doc(deviceId);
-      final doc = await docRef.get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('sensors')
+              .doc(deviceId)
+              .get();
       return doc.exists ? 1 : 0;
     } catch (e) {
       debugPrint('Firestore check error: $e');
-      return -1; // network or other error
+      return -1;
     }
   }
 
   Future<void> _connect() async {
+    FocusScope.of(context).unfocus();
+
     final deviceId = _deviceIdController.text.trim();
     if (deviceId.isEmpty) {
-      _showSnackBar('Please enter a Device ID');
+      _showError('Please enter a Device ID');
       return;
     }
 
@@ -177,228 +198,240 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     setState(() => _isConnecting = true);
 
-    // 1. Check internet
-    final hasInternet = await _hasInternet();
-    if (!hasInternet) {
+    if (!await _hasInternet()) {
+      if (!mounted) return;
       setState(() => _isConnecting = false);
-      _showSnackBar('No internet connection. Please check your network.');
+      _showError('No internet connection. Please check your network.');
       return;
     }
 
-    // 2. Validate device in Firestore
-    final validationResult = await _validateDeviceInFirestore(deviceId);
-    if (validationResult == -1) {
+    final validation = await _validateDeviceInFirestore(deviceId);
+    if (!mounted) return;
+    if (validation == -1) {
       setState(() => _isConnecting = false);
-      _showSnackBar('Network error. Please try again.');
+      _showError('Network error. Please try again.');
       return;
-    } else if (validationResult == 0) {
+    } else if (validation == 0) {
       setState(() => _isConnecting = false);
-      _showSnackBar('Device not found. Please check the ID and try again.');
+      _showError('Device not found. Please check the ID and try again.');
       return;
     }
 
-    // 3. Proceed with connection (device exists and we're online)
-    final identifier = 'Remote access via ID: $deviceId';
-
-    // Save connection state globally
     ConnectionService().connect(deviceId, _connectionMethod);
 
     setState(() => _isConnecting = false);
-    _showSuccessDialog(deviceId, identifier);
+    _showSuccessDialog(deviceId, 'Remote access via Device ID');
   }
 
-  void _showSuccessDialog(String deviceId, String identifier) {
+  /// The scanner only supplies the Device ID. The connection method and
+  /// gateway are always chosen by the user below.
+  Future<void> _scanQr() async {
+    FocusScope.of(context).unfocus();
+    final id = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
+    );
+    if (id == null || !mounted) return;
+
+    setState(() {
+      _deviceIdController.value = TextEditingValue(
+        text: id,
+        selection: TextSelection.collapsed(offset: id.length),
+      );
+    });
+    _showInfo('Device ID filled in: $id');
+  }
+
+  // ───────────────────────────── Feedback ─────────────────────────────
+
+  void _showInfo(String msg) => _snack(msg, _T.teal, Icons.check_circle);
+
+  void _showError(String msg) =>
+      _snack(msg, const Color(0xFFD64545), Icons.error_outline);
+
+  void _snack(String msg, Color color, IconData icon) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: color,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          content: Row(
+            children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 12),
+              Expanded(child: Text(msg)),
+            ],
+          ),
+        ),
+      );
+  }
+
+  void _showSuccessDialog(String deviceId, String detail) {
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder:
-          (ctx) =>
-          AlertDialog(
+          (ctx) => Dialog(
+            backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 32),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(28),
             ),
-            title: const Text('Connected Successfully'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Device ID: $deviceId'),
-                const SizedBox(height: 8),
-                Text('Method: $_connectionMethod'),
-                const SizedBox(height: 8),
-                Text('Identifier: $identifier'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.pop(context);
-                },
-                child: const Text('OK'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: const BoxDecoration(
+                      color: _T.tealTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: _T.teal,
+                      size: 36,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Connected',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: _T.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Your device is ready to use.',
+                    style: TextStyle(fontSize: 14, color: _T.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _T.surface,
+                      borderRadius: BorderRadius.circular(_T.rCard),
+                      border: Border.all(color: _T.border),
+                    ),
+                    child: Column(
+                      children: [
+                        _DetailRow(label: 'Device ID', value: deviceId),
+                        const SizedBox(height: 10),
+                        _DetailRow(
+                          label: 'Method',
+                          value:
+                              _connectionMethod == 'bluetooth'
+                                  ? 'Bluetooth'
+                                  : 'Remote',
+                        ),
+                        const SizedBox(height: 10),
+                        _DetailRow(label: 'Details', value: detail),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _T.teal,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                      ),
+                      child: const Text(
+                        'Done',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
     );
   }
 
-  void _showSnackBar(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: Colors.redAccent,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
+  // ───────────────────────────── UI ─────────────────────────────
+
+  InputBorder _fieldBorder(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(_T.rField),
+        borderSide: BorderSide(color: color, width: width),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final bluetooth = _connectionMethod == 'bluetooth';
+
     return Scaffold(
       body: GradientBackground(
         child: SafeArea(
+          bottom: false,
           child: Column(
             children: [
-              const SizedBox(height: 20),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Connect Device',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
+              _buildHeader(),
               Expanded(
                 child: Container(
                   width: double.infinity,
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(40),
-                      topRight: Radius.circular(40),
+                      topLeft: Radius.circular(_T.rSheet),
+                      topRight: Radius.circular(_T.rSheet),
                     ),
                   ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(_T.rSheet),
+                      topRight: Radius.circular(_T.rSheet),
+                    ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _StepHeader(
-                          step: '1',
-                          title: 'Enter Device ID',
-                          subtitle: 'Find this on your device label',
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _deviceIdController,
-                          decoration: InputDecoration(
-                            hintText: 'e.g., IRR-12345',
-                            prefixIcon: const Icon(Icons.qr_code_2),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            filled: true,
-                            fillColor: Colors.grey.shade50,
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-
-                        const _StepHeader(
-                          step: '2',
-                          title: 'Choose Connection Method',
-                          subtitle:
-                          'Remote works anywhere; Bluetooth works near the gateway, without internet',
-                        ),
-                        const SizedBox(height: 12),
-                        SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(
-                              value: 'internet',
-                              label: Text('Remote'),
-                              icon: Icon(Icons.cloud),
-                            ),
-                            ButtonSegment(
-                              value: 'bluetooth',
-                              label: Text('Bluetooth'),
-                              icon: Icon(Icons.bluetooth),
-                            ),
-                          ],
-                          selected: {_connectionMethod},
-                          onSelectionChanged: (Set<String> newSelection) {
-                            setState(() {
-                              _connectionMethod = newSelection.first;
-                            });
-                          },
-                          style: ButtonStyle(
-                            backgroundColor: WidgetStateProperty.resolveWith(
-                                  (states) =>
-                              states.contains(WidgetState.selected)
-                                  ? const Color(0xFF2E9E9E)
-                                  : Colors.white,
-                            ),
-                            foregroundColor: WidgetStateProperty.resolveWith(
-                                  (states) =>
-                              states.contains(WidgetState.selected)
-                                  ? Colors.white
-                                  : const Color(0xFF2E9E9E),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildDeviceIdSection(),
+                                const SizedBox(height: 32),
+                                _buildMethodSection(),
+                                const SizedBox(height: 20),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  child:
+                                      bluetooth
+                                          ? _buildBluetoothSection()
+                                          : _buildRemoteInfo(),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
-
-                        if (_connectionMethod == 'bluetooth')
-                          _buildBluetoothSection()
-                        else
-                          _buildRemoteInfo(),
-
-                        const SizedBox(height: 40),
-
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton.icon(
-                            onPressed: _isConnecting ? null : _connect,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2E9E9E),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(28),
-                              ),
-                              elevation: 4,
-                              shadowColor: const Color(
-                                0xFF2E9E9E,
-                              ).withOpacity(0.4),
-                            ),
-                            icon:
-                            _isConnecting
-                                ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                                : const Icon(Icons.link),
-                            label: Text(
-                              _isConnecting ? (_bleStatusText ??
-                                  'Connecting...') : 'CONNECT',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
+                        _buildBottomBar(),
                       ],
                     ),
                   ),
@@ -411,22 +444,191 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 24, 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (Navigator.of(context).canPop())
+            IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              onPressed: _isConnecting ? null : () => Navigator.pop(context),
+            )
+          else
+            const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Connect Device',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Link your Irrigauge to monitor and control it',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeviceIdSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _StepHeader(
+          step: '1',
+          title: 'Device ID',
+          subtitle: 'Type the ID from your device label, or scan its QR code',
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _deviceIdController,
+          enabled: !_isConnecting,
+          textInputAction: TextInputAction.done,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (_) => _connect(),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_\-]')),
+          ],
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+            color: _T.ink,
+          ),
+          decoration: InputDecoration(
+            hintText: 'e.g., IRR-12345',
+            hintStyle: const TextStyle(
+              color: Color(0xFF9AA5AE),
+              fontWeight: FontWeight.normal,
+              letterSpacing: 0,
+            ),
+            prefixIcon: const Icon(Icons.qr_code_2, color: _T.muted),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Scan QR code',
+                onPressed: _isConnecting ? null : _scanQr,
+                style: IconButton.styleFrom(
+                  backgroundColor: _T.tealTint,
+                  foregroundColor: _T.teal,
+                  disabledBackgroundColor: _T.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_scanner),
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 18,
+            ),
+            filled: true,
+            fillColor: _T.surface,
+            border: _fieldBorder(_T.border),
+            enabledBorder: _fieldBorder(_T.border),
+            disabledBorder: _fieldBorder(_T.border),
+            focusedBorder: _fieldBorder(_T.teal, 2),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMethodSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _StepHeader(
+          step: '2',
+          title: 'Connection method',
+          subtitle:
+              'Remote works anywhere. Bluetooth works near the gateway, without internet.',
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: 'internet',
+                label: Text('Remote'),
+                icon: Icon(Icons.cloud_outlined),
+              ),
+              ButtonSegment(
+                value: 'bluetooth',
+                label: Text('Bluetooth'),
+                icon: Icon(Icons.bluetooth),
+              ),
+            ],
+            selected: {_connectionMethod},
+            onSelectionChanged:
+                _isConnecting
+                    ? null
+                    : (s) => setState(() => _connectionMethod = s.first),
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+              textStyle: const WidgetStatePropertyAll(
+                TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              side: const WidgetStatePropertyAll(BorderSide(color: _T.border)),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_T.rField),
+                ),
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (s) =>
+                    s.contains(WidgetState.selected) ? _T.teal : Colors.white,
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (s) =>
+                    s.contains(WidgetState.selected) ? Colors.white : _T.muted,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRemoteInfo() {
     return Container(
+      key: const ValueKey('remote'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.green.shade200),
+        color: _T.tealTint,
+        borderRadius: BorderRadius.circular(_T.rCard),
       ),
-      child: Row(
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.cloud_queue, color: Colors.green.shade700),
-          const SizedBox(width: 12),
+          Icon(Icons.cloud_queue, color: _T.teal),
+          SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Remote access: Control your device from anywhere using its Device ID.\nNo local network needed.',
-              style: TextStyle(color: Colors.green.shade800, fontSize: 13),
+              'Control your device from anywhere using its Device ID. No local network needed.',
+              style: TextStyle(color: _T.ink, fontSize: 13.5, height: 1.4),
             ),
           ),
         ],
@@ -436,73 +638,139 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   Widget _buildBluetoothSection() {
     return Column(
+      key: const ValueKey('bluetooth'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(
+            const Expanded(
               child: Text(
-                _isScanning ? 'Scanning...' : 'Available Bluetooth Devices',
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
-            ),
-            if (!_isScanning)
-              TextButton.icon(
-                onPressed: _startBluetoothScan,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Scan'),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF2E9E9E),
+                'Nearby gateways',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: _T.ink,
                 ),
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child:
-          _isScanning
-              ? const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Column(
-                children: [
-                  CircularProgressIndicator(color: Color(0xFF2E9E9E)),
-                  SizedBox(height: 12),
-                  Text('Looking for devices...'),
-                ],
+            ),
+            TextButton.icon(
+              onPressed:
+                  (_isScanning || _isConnecting) ? null : _startBluetoothScan,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(_availableDevices.isEmpty ? 'Scan' : 'Rescan'),
+              style: TextButton.styleFrom(
+                foregroundColor: _T.teal,
+                textStyle: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
-          )
-              : _availableDevices.isEmpty
-              ? const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('No devices found. Tap "Scan".')),
-          )
-              : Column(
-            children:
-            _availableDevices.map((device) {
-              return RadioListTile<String>(
-                title: Text(device.name),
-                subtitle: Text('${device.id}  (${device.rssi} dBm)'),
-                value: device.id,
-                groupValue: _selectedDevice,
-                onChanged:
-                    (value) =>
-                    setState(() => _selectedDevice = value),
-                activeColor: const Color(0xFF2E9E9E),
-              );
-            }).toList(),
-          ),
+          ],
         ),
+        const SizedBox(height: 8),
+        if (_isScanning && _availableDevices.isEmpty)
+          const _EmptyState(
+            leading: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 3, color: _T.teal),
+            ),
+            title: 'Looking for gateways...',
+            subtitle: 'Keep your phone close to the device.',
+          )
+        else if (_availableDevices.isEmpty)
+          const _EmptyState(
+            leading: Icon(Icons.bluetooth_searching, color: _T.muted, size: 32),
+            title: 'No gateways found',
+            subtitle: 'Tap Scan to search for nearby gateways.',
+          )
+        else
+          Column(
+            children: [
+              for (final device in _availableDevices)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _GatewayTile(
+                    device: device,
+                    selected: device.id == _selectedDevice,
+                    onTap:
+                        _isConnecting
+                            ? null
+                            : () => setState(() => _selectedDevice = device.id),
+                  ),
+                ),
+              if (_isScanning)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: LinearProgressIndicator(
+                    minHeight: 3,
+                    color: _T.teal,
+                    backgroundColor: _T.tealTint,
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }
+
+  Widget _buildBottomBar() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        12,
+        24,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        height: 56,
+        child: ElevatedButton.icon(
+          onPressed: _isConnecting ? null : _connect,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _T.teal,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: _T.teal.withValues(alpha: 0.7),
+            disabledForegroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(_T.rButton),
+            ),
+          ),
+          icon:
+              _isConnecting
+                  ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                  : const Icon(Icons.link),
+          label: Text(
+            _isConnecting ? (_bleStatusText ?? 'Connecting...') : 'CONNECT',
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+// ───────────────────────────── Components ─────────────────────────────
 
 class _StepHeader extends StatelessWidget {
   final String step;
@@ -523,16 +791,17 @@ class _StepHeader extends StatelessWidget {
         Container(
           width: 28,
           height: 28,
-          decoration: BoxDecoration(
-            color: const Color(0xFF2E9E9E),
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: _T.teal,
             shape: BoxShape.circle,
           ),
-          alignment: Alignment.center,
           child: Text(
             step,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
+              fontSize: 14,
             ),
           ),
         ),
@@ -544,16 +813,187 @@ class _StepHeader extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: _T.ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: _T.muted,
+                  height: 1.35,
+                ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GatewayTile extends StatelessWidget {
+  final BleScanResult device;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _GatewayTile({
+    required this.device,
+    required this.selected,
+    required this.onTap,
+  });
+
+  IconData get _signalIcon {
+    final rssi = device.rssi;
+    if (rssi >= -60) return Icons.signal_cellular_alt;
+    if (rssi >= -80) return Icons.signal_cellular_alt_2_bar;
+    return Icons.signal_cellular_alt_1_bar;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? _T.tealTint : _T.surface,
+      borderRadius: BorderRadius.circular(_T.rCard),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(_T.rCard),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(_T.rCard),
+            border: Border.all(
+              color: selected ? _T.teal : _T.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.bluetooth,
+                color: selected ? _T.teal : _T.muted,
+                size: 22,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      device.name.isEmpty ? 'Unnamed gateway' : device.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: _T.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      device.id,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: _T.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(_signalIcon, size: 18, color: _T.muted),
+              const SizedBox(width: 4),
+              Text(
+                '${device.rssi}',
+                style: const TextStyle(fontSize: 12, color: _T.muted),
+              ),
+              const SizedBox(width: 12),
+              Icon(
+                selected ? Icons.check_circle : Icons.circle_outlined,
+                color: selected ? _T.teal : const Color(0xFFC3CBD1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String subtitle;
+
+  const _EmptyState({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      decoration: BoxDecoration(
+        color: _T.surface,
+        borderRadius: BorderRadius.circular(_T.rCard),
+        border: Border.all(color: _T.border),
+      ),
+      child: Column(
+        children: [
+          leading,
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: _T.ink,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: _T.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _DetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 72,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: _T.muted),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _T.ink,
+            ),
           ),
         ),
       ],

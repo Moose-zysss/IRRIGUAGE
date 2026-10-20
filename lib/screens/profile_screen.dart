@@ -2,9 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../utils/error_utils.dart';
-import '../widgets/foreground_card.dart';
-import '../widgets/gradient_background.dart';
+import '../widgets/app_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
   final User user;
@@ -16,394 +14,688 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _isLoading = false;
+  bool _sendingVerification = false;
 
-  bool get _isGoogleUser {
-    return widget.user.providerData.any(
-      (info) => info.providerId == 'google.com',
-    );
+  /// Always read the freshest user object (names and verification can change).
+  User get _user => FirebaseAuth.instance.currentUser ?? widget.user;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUser();
   }
 
-  // ✅ Safe initial – never throws RangeError
-  String _getInitials() {
-    final String? name = widget.user.displayName?.trim();
-    if (name != null && name.isNotEmpty) return name[0].toUpperCase();
-    final String? email = widget.user.email?.trim();
-    if (email != null && email.isNotEmpty) return email[0].toUpperCase();
-    return 'U';
+  Future<void> _refreshUser() async {
+    try {
+      await FirebaseAuth.instance.currentUser?.reload();
+    } catch (_) {
+      // Offline or expired session: keep showing what we already have.
+    }
+    if (mounted) setState(() {});
   }
 
-  // ✅ Safe display name – never empty
-  String _getDisplayName() {
-    final String? name = widget.user.displayName?.trim();
+  // ------------------------------------------------------------- helpers
+
+  bool _hasProvider(String id) =>
+      _user.providerData.any((info) => info.providerId == id);
+
+  bool get _usesPassword => _hasProvider('password');
+
+  bool get _usesGoogle => _hasProvider('google.com');
+
+  String get _displayName {
+    final name = _user.displayName?.trim();
     if (name != null && name.isNotEmpty) return name;
-    final String? email = widget.user.email?.trim();
+    final email = _user.email?.trim();
     if (email != null && email.isNotEmpty) return email;
     return 'User';
   }
 
-  Future<void> _changePassword() async {
-    final currentPasswordCtrl = TextEditingController();
-    final newPasswordCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
+  String get _initial => _displayName[0].toUpperCase();
 
-    await showDialog(
+  String get _signInMethod {
+    final names = <String>[];
+    for (final info in _user.providerData) {
+      switch (info.providerId) {
+        case 'google.com':
+          names.add('Google');
+        case 'password':
+          names.add('Email and password');
+        case 'phone':
+          names.add('Phone number');
+        default:
+          names.add(info.providerId);
+      }
+    }
+    return names.isEmpty ? 'Unknown' : names.join(', ');
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'Not available';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final d = date.toLocal();
+    return '${months[d.month - 1]} ${d.day}, ${d.year}';
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppUi.teal,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- actions
+
+  Future<void> _editName() async {
+    final changed = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Change Password'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      builder: (_) => _EditNameDialog(user: _user),
+    );
+    if (changed == true && mounted) {
+      setState(() {});
+      _toast('Name updated');
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ChangePasswordDialog(user: _user),
+    );
+    if (changed == true && mounted) _toast('Password changed');
+  }
+
+  Future<void> _sendVerification() async {
+    setState(() => _sendingVerification = true);
+    try {
+      await _user.sendEmailVerification();
+      if (mounted) _toast('Verification email sent to ${_user.email}');
+    } catch (e) {
+      if (mounted) _toast(_authMessage(e));
+    } finally {
+      if (mounted) setState(() => _sendingVerification = false);
+    }
+  }
+
+  Future<void> _confirmSignOut() async {
+    final ok = await AppDialog.confirm(
+      context,
+      title: 'Sign out?',
+      message: 'You’ll need to sign in again to use the app.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!ok) return;
+
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    // Clear the whole stack so Back can’t return to a signed-in screen.
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+  }
+
+  // --------------------------------------------------------------- build
+
+  @override
+  Widget build(BuildContext context) {
+    return SubPageScaffold(
+      title: 'Profile',
+      child: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+        children: [
+          _buildIdentity(),
+          const SizedBox(height: 28),
+          const AppSectionLabel('Account details'),
+          _buildDetailsCard(),
+          if (_usesPassword || _usesGoogle) ...[
+            const SizedBox(height: 24),
+            const AppSectionLabel('Security'),
+            _buildSecurityCard(),
+          ],
+          const SizedBox(height: 32),
+          _buildSignOut(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIdentity() {
+    final photo = _user.photoURL;
+    final hasPhoto = photo != null && photo.isNotEmpty;
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white24, width: 2),
+          ),
+          child: CircleAvatar(
+            radius: 52,
+            backgroundColor: Colors.white.withValues(alpha: 0.2),
+            backgroundImage:
+                hasPhoto ? CachedNetworkImageProvider(photo) : null,
+            child:
+                hasPhoto
+                    ? null
+                    : Text(
+                      _initial,
+                      style: const TextStyle(
+                        fontSize: 42,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _displayName,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        if (_user.email != null && _user.email!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            _user.email!,
+            style: const TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+        ],
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _editName,
+          icon: const Icon(Icons.edit_outlined, size: 16),
+          label: const Text('Edit name'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Colors.white38),
+            shape: const StadiumBorder(),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailsCard() {
+    final name = _user.displayName?.trim();
+    final email = _user.email;
+    final hasEmail = email != null && email.isNotEmpty;
+    final verified = _user.emailVerified;
+    final meta = _user.metadata;
+
+    return AppGlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          AppInfoRow(
+            label: 'Name',
+            value: (name == null || name.isEmpty) ? 'Not set' : name,
+          ),
+          const AppDivider(),
+          AppInfoRow(label: 'Email', value: hasEmail ? email : 'None'),
+          const AppDivider(),
+          AppInfoRow(label: 'Sign-in method', value: _signInMethod),
+          if (hasEmail) ...[
+            const AppDivider(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
                 children: [
-                  TextField(
-                    controller: currentPasswordCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Current Password',
-                    ),
+                  const Text(
+                    'Email status',
+                    style: TextStyle(fontSize: 13, color: Colors.white70),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: newPasswordCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'New Password',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm Password',
-                    ),
+                  const Spacer(),
+                  _StatusChip(
+                    label: verified ? 'Verified' : 'Not verified',
+                    color: verified ? Colors.greenAccent : Colors.orangeAccent,
                   ),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  if (newPasswordCtrl.text != confirmCtrl.text) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('Passwords do not match')),
-                    );
-                    return;
-                  }
-                  setState(() => _isLoading = true);
-                  try {
-                    // Email is required for reauthentication – safe fallback
-                    final email = widget.user.email;
-                    if (email == null || email.isEmpty) {
-                      throw Exception('No email associated with this account.');
-                    }
-                    final credential = EmailAuthProvider.credential(
-                      email: email,
-                      password: currentPasswordCtrl.text,
-                    );
-                    await widget.user.reauthenticateWithCredential(credential);
-                    await widget.user.updatePassword(newPasswordCtrl.text);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(
-                        content: Text('Password updated successfully'),
-                      ),
-                    );
-                  } catch (e) {
-                    if (ctx.mounted) {
-                      showErrorDialog(ctx, 'Error: ${e.toString()}');
-                    }
-                  } finally {
-                    if (mounted) setState(() => _isLoading = false);
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E9E9E),
+            if (!verified)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _sendingVerification ? null : _sendVerification,
+                  child:
+                      _sendingVerification
+                          ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Text(
+                            'Send verification email',
+                            style: TextStyle(color: Colors.greenAccent),
+                          ),
                 ),
-                child:
-                    _isLoading
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                        : const Text('Update'),
               ),
-            ],
+          ],
+          const AppDivider(),
+          AppInfoRow(
+            label: 'Member since',
+            value: _formatDate(meta.creationTime),
           ),
+          const AppDivider(),
+          AppInfoRow(
+            label: 'Last sign-in',
+            value: _formatDate(meta.lastSignInTime),
+          ),
+        ],
+      ),
     );
   }
 
-  Future<void> _logoutWithConfirmation() async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text('Sign Out'),
-            content: const Text('Are you sure you want to sign out?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+  Widget _buildSecurityCard() {
+    return AppGlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child:
+          _usesPassword
+              ? AppTile(
+                icon: Icons.lock_outline_rounded,
+                title: 'Change password',
+                subtitle: 'Update the password you sign in with',
+                onTap: _changePassword,
+              )
+              : const AppTile(
+                icon: Icons.lock_outline_rounded,
+                title: 'Password',
+                subtitle:
+                    'You sign in with Google, so your password is managed in your Google account.',
               ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                ),
-                child: const Text('Sign Out'),
-              ),
-            ],
-          ),
     );
-    if (shouldLogout == true) {
-      await FirebaseAuth.instance.signOut();
-      if (context.mounted) {
-        Navigator.pushReplacementNamed(context, '/');
+  }
+
+  Widget _buildSignOut() {
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: _confirmSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Sign out'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.redAccent.shade100,
+              side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.7)),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Signing out doesn’t change your device settings.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================================
+// Helpers
+// ======================================================================
+
+String _authMessage(Object error) {
+  if (error is FirebaseAuthException) {
+    switch (error.code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+        return 'That current password isn’t right.';
+      case 'weak-password':
+        return 'That password is too weak. Use at least 6 characters.';
+      case 'too-many-requests':
+        return 'Too many attempts. Wait a few minutes and try again.';
+      case 'network-request-failed':
+        return 'No internet connection. Check it and try again.';
+      case 'requires-recent-login':
+        return 'For security, sign out and sign back in, then try again.';
+    }
+  }
+  return 'Something went wrong. Please try again.';
+}
+
+class _StatusChip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _StatusChip({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// Edit name
+// ======================================================================
+
+class _EditNameDialog extends StatefulWidget {
+  final User user;
+
+  const _EditNameDialog({required this.user});
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.user.displayName ?? '',
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter a name.');
+      return;
+    }
+    if (name == (widget.user.displayName ?? '')) {
+      Navigator.pop(context, false);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.user.updateDisplayName(name);
+      await widget.user.reload();
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = _authMessage(e);
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GradientBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-              // Back button + title
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    const Expanded(
-                      child: Center(
-                        child: Text(
-                          'Profile',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: ForegroundCard(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 24),
-                        // Profile picture
-                        Center(
-                          child: Stack(
-                            children: [
-                              CircleAvatar(
-                                radius: 60,
-                                backgroundColor: Colors.teal.shade100,
-                                backgroundImage:
-                                    widget.user.photoURL != null &&
-                                            widget.user.photoURL!.isNotEmpty
-                                        ? CachedNetworkImageProvider(
-                                          widget.user.photoURL!,
-                                        )
-                                        : null,
-                                child:
-                                    widget.user.photoURL == null ||
-                                            widget.user.photoURL!.isEmpty
-                                        ? Text(
-                                          _getInitials(), // ✅ Safe
-                                          style: const TextStyle(
-                                            fontSize: 48,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.teal,
-                                          ),
-                                        )
-                                        : null,
-                              ),
-                              if (widget.user.photoURL != null &&
-                                  widget.user.photoURL!.isNotEmpty)
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.check_circle,
-                                      color: Colors.green,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        // Display name centered
-                        Column(
-                          children: [
-                            Text(
-                              _getDisplayName(), // ✅ Safe
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            // Edit button below the name
-                            GestureDetector(
-                              onTap: () => _editDisplayNameDialog(),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF2E9E9E,
-                                  ).withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: const [
-                                    Icon(
-                                      Icons.edit,
-                                      size: 16,
-                                      color: Color(0xFF2E9E9E),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Edit',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF2E9E9E),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          widget.user.email ?? 'No email',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-
-                        // Change password (only for email/password accounts)
-                        if (!_isGoogleUser) ...[
-                          const Divider(),
-                          ListTile(
-                            leading: const Icon(
-                              Icons.lock_outline,
-                              color: Color(0xFF2E9E9E),
-                            ),
-                            title: const Text('Change Password'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _changePassword,
-                          ),
-                          const Divider(),
-                        ],
-
-                        const SizedBox(height: 20),
-
-                        // Logout button
-                        Center(
-                          child: ElevatedButton.icon(
-                            onPressed: _logoutWithConfirmation,
-                            icon: const Icon(Icons.logout),
-                            label: const Text('Sign Out'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.redAccent,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 32,
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+    return AlertDialog(
+      backgroundColor: AppUi.surface,
+      shape: AppDialog.shape,
+      title: const Text(
+        'Edit name',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        enabled: !_saving,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        cursorColor: Colors.greenAccent,
+        style: const TextStyle(color: Colors.white),
+        decoration: AppUi.inputDecoration('Name').copyWith(
+          errorText: _error,
+          errorStyle: const TextStyle(color: Colors.orangeAccent),
+        ),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+        ),
+        ElevatedButton(
+          onPressed: _saving ? null : _save,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppUi.teal,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
           ),
+          child:
+              _saving
+                  ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                  : const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================================
+// Change password
+// ======================================================================
+
+class _ChangePasswordDialog extends StatefulWidget {
+  final User user;
+
+  const _ChangePasswordDialog({required this.user});
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _current = TextEditingController();
+  final _new = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _obscure = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _new.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_current.text.isEmpty) {
+      setState(() => _error = 'Enter your current password.');
+      return;
+    }
+    if (_new.text.length < 6) {
+      setState(() => _error = 'The new password needs at least 6 characters.');
+      return;
+    }
+    if (_new.text == _current.text) {
+      setState(
+        () =>
+            _error = 'The new password must be different from the current one.',
+      );
+      return;
+    }
+    if (_new.text != _confirm.text) {
+      setState(() => _error = 'The new passwords don’t match.');
+      return;
+    }
+
+    final email = widget.user.email;
+    if (email == null || email.isEmpty) {
+      setState(() => _error = 'This account has no email address.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: _current.text,
+      );
+      await widget.user.reauthenticateWithCredential(credential);
+      await widget.user.updatePassword(_new.text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = _authMessage(e);
+        });
+      }
+    }
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool last = false,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: _obscure,
+      enabled: !_saving,
+      cursorColor: Colors.greenAccent,
+      style: const TextStyle(color: Colors.white),
+      textInputAction: last ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: last ? (_) => _submit() : null,
+      decoration: AppUi.inputDecoration(
+        label,
+        suffixIcon: IconButton(
+          tooltip: _obscure ? 'Show passwords' : 'Hide passwords',
+          icon: Icon(
+            _obscure
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+            color: Colors.white60,
+            size: 20,
+          ),
+          onPressed: () => setState(() => _obscure = !_obscure),
         ),
       ),
     );
   }
 
-  void _editDisplayNameDialog() {
-    final nameController = TextEditingController(
-      text: widget.user.displayName ?? '',
-    );
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Update Display Name'),
-            content: TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Display Name'),
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppUi.surface,
+      shape: AppDialog.shape,
+      scrollable: true,
+      title: const Text(
+        'Change password',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _field(_current, 'Current password'),
+          const SizedBox(height: 12),
+          _field(_new, 'New password'),
+          const SizedBox(height: 12),
+          _field(_confirm, 'Confirm new password', last: true),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.orangeAccent,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: Colors.orangeAccent,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  final newName = nameController.text.trim();
-                  if (newName.isNotEmpty) {
-                    await widget.user.updateDisplayName(newName);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    setState(() {});
-                  }
-                },
-                child: const Text('Save'),
-              ),
-            ],
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+        ),
+        ElevatedButton(
+          onPressed: _saving ? null : _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppUi.teal,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
           ),
+          child:
+              _saving
+                  ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                  : const Text('Update'),
+        ),
+      ],
     );
   }
 }
