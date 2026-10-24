@@ -14,8 +14,9 @@ List<int> _live({
   List<int> seq = const [10, 11, 12],
   int rssi = -90,
   int snr = 7,
+  int temp = 253, // 25.3 C
 }) {
-  final b = ByteData(17);
+  final b = ByteData(19);
   b.setUint8(0, ver);
   b.setUint8(1, flags);
   for (var i = 0; i < 3; i++) {
@@ -29,6 +30,7 @@ List<int> _live({
   }
   b.setInt8(15, rssi);
   b.setInt8(16, snr);
+  b.setInt16(17, temp, Endian.little);
   return b.buffer.asUint8List();
 }
 
@@ -70,7 +72,7 @@ void main() {
 
     test('truncated and oversized payloads are rejected', () {
       expect(
-        () => LiveSnapshot.parse(_live().sublist(0, 16)),
+        () => LiveSnapshot.parse(_live().sublist(0, 18)),
         throwsA(isA<BleProtocolException>()),
       );
       expect(
@@ -96,6 +98,23 @@ void main() {
       expect(s.moisture2, 100);
       expect(s.moisture3, 0); // a real 0 % reading stays a real 0
       expect(s.humidity, isNull);
+    });
+
+    test('parses temperature in tenths of a degree', () {
+      expect(LiveSnapshot.parse(_live()).temperature, 25.3);
+      expect(LiveSnapshot.parse(_live(temp: -52)).temperature, -5.2);
+    });
+
+    test('invalid or impossible temperature becomes null', () {
+      expect(LiveSnapshot.parse(_live(temp: 0x7FFF)).temperature, isNull);
+      expect(LiveSnapshot.parse(_live(temp: 2000)).temperature, isNull);
+      expect(LiveSnapshot.parse(_live(temp: 0)).temperature, 0.0); // real 0 C
+    });
+
+    test('legacy 17-byte packet still parses, without temperature', () {
+      final s = LiveSnapshot.parse(_live().sublist(0, 17));
+      expect(s.moisture1, 40);
+      expect(s.temperature, isNull);
     });
   });
 

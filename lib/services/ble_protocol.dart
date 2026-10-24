@@ -19,14 +19,23 @@ class BleUuids {
   static const String histData = '7a3b0009-5d1e-4f2a-9c4b-8e6d2a1f0001';
 
   static const List<String> required = [
-    devInfo, live, status, settings, command, result, histReq, histData,
+    devInfo,
+    live,
+    status,
+    settings,
+    command,
+    result,
+    histReq,
+    histData,
   ];
 }
 
 class BleProto {
   static const int version = 1;
   static const int invalid = 0xFF;
-  static const int liveLength = 17;
+  static const int invalidTemp = 0x7FFF; // int16 "no reading" marker
+  static const int liveLength = 19;
+  static const int legacyLiveLength = 17; // firmware without temperature
   static const int maxDurationS = 900; // gateway CONFIG_MAX_DURATION_S
   static const int maxHistoryRequest = 10;
 }
@@ -94,6 +103,9 @@ class LiveSnapshot {
   final int? moisture2;
   final int? moisture3;
   final int? humidity;
+
+  /// Degrees Celsius (0.1 resolution). Null = not reporting / old firmware.
+  final double? temperature;
   final bool pump1;
   final bool pump2;
   final bool pump3;
@@ -118,6 +130,7 @@ class LiveSnapshot {
     required this.moisture2,
     required this.moisture3,
     required this.humidity,
+    this.temperature,
     required this.pump1,
     required this.pump2,
     required this.pump3,
@@ -133,7 +146,8 @@ class LiveSnapshot {
   });
 
   factory LiveSnapshot.parse(List<int> data) {
-    if (data.length != BleProto.liveLength) {
+    if (data.length != BleProto.liveLength &&
+        data.length != BleProto.legacyLiveLength) {
       throw BleProtocolException(
         'Live data has ${data.length} bytes, expected ${BleProto.liveLength}',
       );
@@ -148,6 +162,15 @@ class LiveSnapshot {
       return v <= 100 ? v : null; // 0xFF (or any junk) = no reading
     }
 
+    // Bytes 17-18: int16 LE, tenths of a degree C. 0x7FFF = no reading.
+    double? temp;
+    if (data.length >= BleProto.liveLength) {
+      final raw = b.getInt16(17, Endian.little);
+      if (raw != BleProto.invalidTemp && raw >= -400 && raw <= 1250) {
+        temp = raw / 10.0;
+      }
+    }
+
     final pf = b.getUint8(6);
     final age = b.getUint16(7, Endian.little);
     return LiveSnapshot(
@@ -155,6 +178,7 @@ class LiveSnapshot {
       moisture2: pct(3),
       moisture3: pct(4),
       humidity: pct(5),
+      temperature: temp,
       pump1: (pf & 1) != 0,
       pump2: (pf & 2) != 0,
       pump3: (pf & 4) != 0,
@@ -251,7 +275,7 @@ enum CommandStage {
   accepted,
   sentToPump,
   pumpAcked,
-  failed
+  failed,
 }
 
 class CommandResult {
@@ -273,8 +297,8 @@ class CommandResult {
 
   bool get isTerminal =>
       stage == CommandStage.rejected ||
-          stage == CommandStage.pumpAcked ||
-          stage == CommandStage.failed;
+      stage == CommandStage.pumpAcked ||
+      stage == CommandStage.failed;
 
   bool get isSuccess => stage == CommandStage.pumpAcked;
 
@@ -343,7 +367,10 @@ Uint8List encodeSettingsCommand({
   }
   if (durationS < 1 || durationS > BleProto.maxDurationS) {
     throw ArgumentError.value(
-        durationS, 'durationS', 'must be 1..${BleProto.maxDurationS}');
+      durationS,
+      'durationS',
+      'must be 1..${BleProto.maxDurationS}',
+    );
   }
   final b = Uint8List(7);
   b[0] = BleProto.version;

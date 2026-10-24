@@ -5,6 +5,7 @@ class SensorCard extends StatelessWidget {
   final double moisture;
   final IconData icon;
   final bool isHumidity;
+  final bool isTemperature;
   final bool pumpActive;
 
   /// True when the sensor is not reporting: shows "--" instead of a value.
@@ -16,11 +17,18 @@ class SensorCard extends StatelessWidget {
     required this.moisture,
     required this.icon,
     this.isHumidity = false,
+    this.isTemperature = false,
     this.pumpActive = false,
     this.unavailable = false,
   });
 
   String _getStatus(double value) {
+    if (isTemperature) {
+      if (value < 15) return 'Cold';
+      if (value < 30) return 'Comfortable';
+      if (value < 35) return 'Warm';
+      return 'Hot';
+    }
     if (isHumidity) {
       if (value < 30) return 'Dry Air';
       if (value < 60) return 'Comfortable';
@@ -32,6 +40,12 @@ class SensorCard extends StatelessWidget {
   }
 
   Color _getStatusColor(double value) {
+    if (isTemperature) {
+      if (value < 15) return Colors.lightBlueAccent;
+      if (value < 30) return Colors.green;
+      if (value < 35) return Colors.orange;
+      return Colors.red;
+    }
     if (isHumidity) {
       if (value < 30) return Colors.orange;
       if (value < 60) return Colors.green;
@@ -44,7 +58,10 @@ class SensorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = moisture.clamp(0.0, 100.0);
+    // Temperature is a real reading in deg C (can be negative / above 100 is
+    // impossible but not clamped to a percentage); the others are percentages.
+    final double value =
+        isTemperature ? moisture : moisture.clamp(0.0, 100.0).toDouble();
     final statusColor = unavailable ? Colors.grey : _getStatusColor(value);
     final statusText = unavailable ? 'No data' : _getStatus(value);
     final displayValue = value.toInt();
@@ -72,28 +89,30 @@ class SensorCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child:
-        isHumidity
-            ? _buildHumidityContent(
-          value,
-          displayValue,
-          statusColor,
-          statusText,
-        )
-            : _buildSoilContent(
-          value,
-          displayValue,
-          statusColor,
-          statusText,
-        ),
+            (isHumidity || isTemperature)
+                ? _buildHumidityContent(
+                  value,
+                  displayValue,
+                  statusColor,
+                  statusText,
+                )
+                : _buildSoilContent(
+                  value,
+                  displayValue,
+                  statusColor,
+                  statusText,
+                ),
       ),
     );
   }
 
   // Soil moisture: circular gauge with animated progress and percentage
-  Widget _buildSoilContent(double value,
-      int displayValue,
-      Color statusColor,
-      String statusText,) {
+  Widget _buildSoilContent(
+    double value,
+    int displayValue,
+    Color statusColor,
+    String statusText,
+  ) {
     return Column(
       children: [
         // Title row
@@ -115,7 +134,9 @@ class SensorCard extends StatelessWidget {
         // Animated circular gauge + percentage
         TweenAnimationBuilder<double>(
           tween: Tween<double>(
-              begin: 0.0, end: unavailable ? 0.0 : value / 100),
+            begin: 0.0,
+            end: unavailable ? 0.0 : value / 100,
+          ),
           duration: const Duration(milliseconds: 500),
           builder: (context, animatedValue, child) {
             final animatedPercent = (animatedValue * 100).toInt();
@@ -194,10 +215,12 @@ class SensorCard extends StatelessWidget {
   }
 
   // Humidity card: animated horizontal bar and percentage
-  Widget _buildHumidityContent(double value,
-      int displayValue,
-      Color statusColor,
-      String statusText,) {
+  Widget _buildHumidityContent(
+    double value,
+    int displayValue,
+    Color statusColor,
+    String statusText,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -238,8 +261,15 @@ class SensorCard extends StatelessWidget {
         const SizedBox(height: 12),
         // Animated percentage + progress bar
         TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.0, end: unavailable ? 0.0 : value /
-              100),
+          tween: Tween<double>(
+            begin: 0.0,
+            end:
+                unavailable
+                    ? 0.0
+                    : isTemperature
+                    ? (value / 50).clamp(0.0, 1.0).toDouble()
+                    : value / 100,
+          ),
           duration: const Duration(milliseconds: 500),
           builder: (context, animatedValue, child) {
             final animatedPercent = (animatedValue * 100).toInt();
@@ -249,7 +279,12 @@ class SensorCard extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: (unavailable ? '--' : '$animatedPercent'),
+                        text:
+                            unavailable
+                                ? '--'
+                                : isTemperature
+                                ? value.toStringAsFixed(1)
+                                : '$animatedPercent',
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -257,21 +292,22 @@ class SensorCard extends StatelessWidget {
                         ),
                       ),
                       TextSpan(
-                        text: '%',
+                        text: isTemperature ? '°C' : '%',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.normal,
                           color: Colors.white.withValues(alpha: 0.7),
                         ),
                       ),
-                      TextSpan(
-                        text: ' RH',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.normal,
-                          color: Colors.white.withValues(alpha: 0.8),
+                      if (!isTemperature)
+                        TextSpan(
+                          text: ' RH',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.normal,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

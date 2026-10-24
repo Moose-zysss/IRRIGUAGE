@@ -238,15 +238,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     return Container(
       decoration: HistoryStyle.panel(),
-      padding: const EdgeInsets.fromLTRB(16, 10, 4, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: content),
-          IconButton(
-            icon: const Icon(Icons.notifications_none, color: Colors.white70),
-            tooltip: 'Readings',
-            onPressed: _openReadings,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: content,
+          ),
+          const Divider(color: Colors.white24, height: 1),
+          // Clear, labelled entry to the list of readings (replaces the bell,
+          // which looked like a notifications button).
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(20),
+              ),
+              onTap: _openReadings,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.list_alt, color: Colors.white, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Readings',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: Colors.white70, size: 20),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -440,7 +469,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           _showHumidity,
           () => _toggle(moisture: false),
         ),
-        _legendBox(HistoryStyle.pump.withValues(alpha: 0.45), 'Pump'),
+        _legendBox(HistoryStyle.pump.withValues(alpha: 0.45), 'Pump on'),
         _legendBox(Colors.greenAccent.withValues(alpha: 0.25), 'Ideal'),
       ],
     );
@@ -813,7 +842,7 @@ class _ChartPage extends StatelessWidget {
                     i == 0
                         ? '${DateFormat('EEE, MMM d').format(b.start)}, '
                             '${timeFmt.format(b.start)} – ${timeFmt.format(b.end)}'
-                            '${b.pump ? '  (pump on)' : ''}\n'
+                            '${b.pump ? '  (Pump on)' : ''}\n'
                         : '';
                 final avg = period.range == ChartRange.day ? '' : ' avg';
                 final body =
@@ -931,10 +960,10 @@ class _StatsSection extends StatelessWidget {
             ),
             cell(
               'Pump on',
+              '$pump',
               pump == 0
-                  ? '—'
-                  : '≤ ${HistoryStyle.duration(HistoryProvider.windowLength * pump)}',
-              pump == 0 ? 'Not used' : '$pump intervals',
+                  ? 'Never turned on'
+                  : (pump == 1 ? 'time turned on' : 'times turned on'),
               color: pump == 0 ? null : HistoryStyle.pump,
             ),
           ],

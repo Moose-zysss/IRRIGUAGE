@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/history_provider.dart';
@@ -26,7 +25,11 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
-    final first = DateTime(today.year, today.month, today.day - ChartPeriod.maxOffsetFor(ChartRange.day));
+    final first = DateTime(
+      today.year,
+      today.month,
+      today.day - ChartPeriod.maxOffsetFor(ChartRange.day),
+    );
     final picked = await showDatePicker(
       context: context,
       initialDate: _period.start,
@@ -37,7 +40,15 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     if (picked == null) return;
     final t = DateTime(today.year, today.month, today.day);
     final d = DateTime(picked.year, picked.month, picked.day);
-    setState(() => _offset = t.difference(d).inDays.clamp(0, ChartPeriod.maxOffsetFor(ChartRange.day)).toInt());
+    setState(
+      () =>
+          _offset =
+              t
+                  .difference(d)
+                  .inDays
+                  .clamp(0, ChartPeriod.maxOffsetFor(ChartRange.day))
+                  .toInt(),
+    );
   }
 
   @override
@@ -85,7 +96,10 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                       icon: const Icon(Icons.chevron_left),
                       color: Colors.white,
                       disabledColor: Colors.white24,
-                      onPressed: _offset < maxOffset ? () => setState(() => _offset++) : null,
+                      onPressed:
+                          _offset < maxOffset
+                              ? () => setState(() => _offset++)
+                              : null,
                     ),
                     Expanded(
                       child: InkWell(
@@ -108,10 +122,17 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                                 children: [
                                   Text(
                                     period.subtitle,
-                                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                                    style: const TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.calendar_today, size: 12, color: Colors.white60),
+                                  const Icon(
+                                    Icons.calendar_today,
+                                    size: 12,
+                                    color: Colors.white60,
+                                  ),
                                 ],
                               ),
                             ],
@@ -124,25 +145,46 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                       icon: const Icon(Icons.chevron_right),
                       color: Colors.white,
                       disabledColor: Colors.white24,
-                      onPressed: _offset > 0 ? () => setState(() => _offset--) : null,
+                      onPressed:
+                          _offset > 0 ? () => setState(() => _offset--) : null,
                     ),
                   ],
                 ),
               ),
 
-              // Filter chips
+              // Filter: show every reading, or only those with the pump on / off
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      _chip('All', _PumpFilter.all),
-                      _chip('Pump on', _PumpFilter.on),
-                      _chip('Pump off', _PumpFilter.off),
-                    ],
-                  ),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.filter_list,
+                      size: 18,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Show:',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          _chip('All', _PumpFilter.all),
+                          _chip('Pump on', _PumpFilter.on),
+                          _chip('Pump off', _PumpFilter.off),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -159,33 +201,47 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     );
   }
 
-  Widget _chip(String label, _PumpFilter value) => ChoiceChip(
-        label: Text(label),
-        selected: _filter == value,
-        showCheckmark: false,
-        onSelected: (_) => setState(() => _filter = value),
-        labelStyle: TextStyle(
-          color: _filter == value ? Colors.white : Colors.white70,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-        backgroundColor: Colors.white.withValues(alpha: 0.08),
-        selectedColor: Colors.white.withValues(alpha: 0.25),
-        side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      );
+  // Selected = solid white with a check mark; unselected = outlined.
+  Widget _chip(String label, _PumpFilter value) {
+    final selected = _filter == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: true,
+      checkmarkColor: const Color(0xFF0F3D3D),
+      onSelected: (_) => setState(() => _filter = value),
+      labelStyle: TextStyle(
+        color: selected ? const Color(0xFF0F3D3D) : Colors.white,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+      ),
+      backgroundColor: Colors.transparent,
+      selectedColor: Colors.white,
+      side: BorderSide(
+        color: selected ? Colors.white : Colors.white.withValues(alpha: 0.4),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    );
+  }
 
   Widget _message(String text, {VoidCallback? action, String? actionLabel}) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(32),
       children: [
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70),
+        ),
         if (action != null)
           Center(
             child: TextButton(
               onPressed: action,
-              child: Text(actionLabel ?? 'Try again', style: const TextStyle(color: Colors.white)),
+              child: Text(
+                actionLabel ?? 'Try again',
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
           ),
       ],
@@ -196,12 +252,17 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     final provider = context.read<HistoryProvider>();
 
     if (st.error != null && st.records.isEmpty) {
-      return _message('Could not load the readings for this day.',
-          action: st.retry);
+      return _message(
+        'Could not load the readings for this day.',
+        action: st.retry,
+      );
     }
     if (st.loading) {
       return const Center(
-        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white70),
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: Colors.white70,
+        ),
       );
     }
 
@@ -222,21 +283,23 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     for (var i = 1; i < records.length; i++) {
       final gap = records[i].timestamp.difference(records[i - 1].timestamp);
       if (gap <= HistoryProvider.maxGap) {
-        deltas[records[i].id] = records[i].averageMoisture - records[i - 1].averageMoisture;
+        deltas[records[i].id] =
+            records[i].averageMoisture - records[i - 1].averageMoisture;
       }
     }
 
     final pumpCount = records.where((r) => r.pumpActive).length;
-    final shown = records.reversed.where((r) {
-      switch (_filter) {
-        case _PumpFilter.on:
-          return r.pumpActive;
-        case _PumpFilter.off:
-          return !r.pumpActive;
-        case _PumpFilter.all:
-          return true;
-      }
-    }).toList();
+    final shown =
+        records.reversed.where((r) {
+          switch (_filter) {
+            case _PumpFilter.on:
+              return r.pumpActive;
+            case _PumpFilter.off:
+              return !r.pumpActive;
+            case _PumpFilter.all:
+              return true;
+          }
+        }).toList();
 
     return Column(
       children: [
@@ -255,14 +318,16 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: provider.refresh,
-            child: shown.isEmpty
-                ? _message('No readings match this filter.')
-                : ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    itemCount: shown.length,
-                    itemBuilder: (ctx, i) => _row(shown[i], deltas[shown[i].id]),
-                  ),
+            child:
+                shown.isEmpty
+                    ? _message('No readings match this filter.')
+                    : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      itemCount: shown.length,
+                      itemBuilder:
+                          (ctx, i) => _row(shown[i], deltas[shown[i].id]),
+                    ),
           ),
         ),
       ],
@@ -275,7 +340,9 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+        ),
       ),
       child: Row(
         children: [
@@ -305,19 +372,35 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                   spacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(status.label, style: TextStyle(color: status.color, fontSize: 11)),
+                    Text(
+                      status.label,
+                      style: TextStyle(color: status.color, fontSize: 11),
+                    ),
                     if (r.humidity != null)
                       Text(
                         'Humidity ${r.humidity!.round()}%',
-                        style: const TextStyle(color: HistoryStyle.humidity, fontSize: 11),
+                        style: const TextStyle(
+                          color: HistoryStyle.humidity,
+                          fontSize: 11,
+                        ),
                       ),
                     if (r.pumpActive)
                       const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.water_drop, size: 11, color: HistoryStyle.pump),
+                          Icon(
+                            Icons.water_drop,
+                            size: 11,
+                            color: HistoryStyle.pump,
+                          ),
                           SizedBox(width: 3),
-                          Text('Pump on', style: TextStyle(color: HistoryStyle.pump, fontSize: 11)),
+                          Text(
+                            'Pump on',
+                            style: TextStyle(
+                              color: HistoryStyle.pump,
+                              fontSize: 11,
+                            ),
+                          ),
                         ],
                       ),
                   ],
@@ -345,8 +428,13 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                       size: 11,
                       color: Colors.white60,
                     ),
-                    Text('${delta.abs().round()}',
-                        style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text(
+                      '${delta.abs().round()}',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 11,
+                      ),
+                    ),
                   ],
                 ),
             ],

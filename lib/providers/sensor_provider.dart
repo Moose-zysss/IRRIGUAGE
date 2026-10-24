@@ -25,6 +25,7 @@ class SensorProvider extends ChangeNotifier {
   double soilMoisture2 = 0.0;
   double soilMoisture3 = 0.0;
   double humidity = 0.0;
+  double temperature = 0.0; // degrees Celsius
 
   // ============================================================
   // ACTUAL PUMP STATES
@@ -62,6 +63,7 @@ class SensorProvider extends ChangeNotifier {
   bool sensor2Valid = true;
   bool sensor3Valid = true;
   bool humidityValid = true;
+  bool temperatureValid = true;
   bool isStale = false;
 
   bool get isBluetoothSource => dataSource == 'bluetooth';
@@ -253,11 +255,16 @@ class SensorProvider extends ChangeNotifier {
     final raw2 = _parseDoubleOrNull(data['sensor2_moisture']);
     final raw3 = _parseDoubleOrNull(data['sensor3_moisture']);
     final rawHum = _parseDoubleOrNull(data['humidity']);
+    // Firestore field is "Temperature" (capital T); fall back to lower case.
+    final rawTemp = _parseDoubleOrNull(
+      data['Temperature'] ?? data['temperature'],
+    );
 
     final newMoisture1 = raw1 ?? 0.0;
     final newMoisture2 = raw2 ?? 0.0;
     final newMoisture3 = raw3 ?? 0.0;
     final newHumidity = rawHum ?? 0.0;
+    final newTemperature = rawTemp ?? 0.0;
 
     // Actual pump status from Firestore (never calculated from moisture).
     final newPump1 = _parseBool(data['pump1_active']);
@@ -268,14 +275,16 @@ class SensorProvider extends ChangeNotifier {
         sensor1Valid != (raw1 != null) ||
         sensor2Valid != (raw2 != null) ||
         sensor3Valid != (raw3 != null) ||
-        humidityValid != (rawHum != null);
+        humidityValid != (rawHum != null) ||
+        temperatureValid != (rawTemp != null);
 
     final sensorChanged =
         validityChanged ||
         soilMoisture1 != newMoisture1 ||
         soilMoisture2 != newMoisture2 ||
         soilMoisture3 != newMoisture3 ||
-        humidity != newHumidity;
+        humidity != newHumidity ||
+        temperature != newTemperature;
 
     final pumpChanged =
         pump1Active != newPump1 ||
@@ -296,10 +305,12 @@ class SensorProvider extends ChangeNotifier {
     soilMoisture2 = newMoisture2;
     soilMoisture3 = newMoisture3;
     humidity = newHumidity;
+    temperature = newTemperature;
     sensor1Valid = raw1 != null;
     sensor2Valid = raw2 != null;
     sensor3Valid = raw3 != null;
     humidityValid = rawHum != null;
+    temperatureValid = rawTemp != null;
 
     pump1Active = newPump1;
     pump2Active = newPump2;
@@ -463,6 +474,7 @@ class SensorProvider extends ChangeNotifier {
       soilMoisture2 = 0.0;
       soilMoisture3 = 0.0;
       humidity = 0.0;
+      temperature = 0.0;
     }
     dataSource = 'remote';
     // Invalid until the first Firestore snapshot arrives, so the UI shows
@@ -471,6 +483,7 @@ class SensorProvider extends ChangeNotifier {
     sensor2Valid = false;
     sensor3Valid = false;
     humidityValid = false;
+    temperatureValid = false;
     isStale = false;
   }
 
@@ -479,10 +492,12 @@ class SensorProvider extends ChangeNotifier {
     soilMoisture2 = 0.0;
     soilMoisture3 = 0.0;
     humidity = 0.0;
+    temperature = 0.0;
     sensor1Valid = false;
     sensor2Valid = false;
     sensor3Valid = false;
     humidityValid = false;
+    temperatureValid = false;
     pump1Active = false;
     pump2Active = false;
     pump3Active = false;
@@ -575,10 +590,12 @@ class SensorProvider extends ChangeNotifier {
     soilMoisture2 = (s.moisture2 ?? 0).toDouble();
     soilMoisture3 = (s.moisture3 ?? 0).toDouble();
     humidity = (s.humidity ?? 0).toDouble();
+    temperature = s.temperature ?? 0.0;
     sensor1Valid = s.moisture1 != null;
     sensor2Valid = s.moisture2 != null;
     sensor3Valid = s.moisture3 != null;
     humidityValid = s.humidity != null;
+    temperatureValid = s.temperature != null;
 
     pump1Active = s.pump1;
     pump2Active = s.pump2;

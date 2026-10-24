@@ -3,7 +3,14 @@ import 'package:flutter/material.dart';
 class MoistureGauge extends StatelessWidget {
   final double averageMoisture;
 
-  const MoistureGauge({super.key, required this.averageMoisture});
+  /// Gauge radius. Smaller values make the card more compact.
+  final double radius;
+
+  const MoistureGauge({
+    super.key,
+    required this.averageMoisture,
+    this.radius = 70,
+  });
 
   Color _gaugeColor(double value) {
     if (value < 30) return Colors.orange;
@@ -15,7 +22,6 @@ class MoistureGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = averageMoisture.clamp(0.0, 100.0);
     final gaugeColor = _gaugeColor(value);
-    const double radius = 70; // same diameter as SensorCard
     final strokeWidth = radius * 0.12;
 
     return Container(
@@ -79,8 +85,8 @@ class MoistureGauge extends StatelessWidget {
                   children: [
                     Text(
                       '${value.toInt()}',
-                      style: const TextStyle(
-                        fontSize: 50,
+                      style: TextStyle(
+                        fontSize: radius * 0.71,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
