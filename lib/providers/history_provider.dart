@@ -79,10 +79,10 @@ class HistoryStats {
 
 // ============================================================ periods
 
-enum ChartRange { day, week, month }
+enum ChartRange { hour, day, week, month }
 
-/// A calendar period shown by the chart. `offset` 0 is the current day /
-/// week (Monday to Sunday) / month, 1 is the one before, and so on.
+/// A calendar period shown by the chart. `offset` 0 is the current hour /
+/// day / week (Monday to Sunday) / month, 1 is the one before, and so on.
 /// Records belong to a period when start < historyTimeStamp <= end.
 class ChartPeriod {
   const ChartPeriod._(this.range, this.offset, this.start, this.end);
@@ -90,6 +90,14 @@ class ChartPeriod {
   factory ChartPeriod(ChartRange range, int offset, {DateTime? now}) {
     final n = now ?? DateTime.now();
     switch (range) {
+      case ChartRange.hour:
+        final s = DateTime(n.year, n.month, n.day, n.hour - offset);
+        return ChartPeriod._(
+          range,
+          offset,
+          s,
+          DateTime(s.year, s.month, s.day, s.hour + 1),
+        );
       case ChartRange.day:
         final s = DateTime(n.year, n.month, n.day - offset);
         return ChartPeriod._(
@@ -127,6 +135,7 @@ class ChartPeriod {
   final DateTime end;
 
   static int maxOffsetFor(ChartRange r) => switch (r) {
+    ChartRange.hour => 168, // one week of hours
     ChartRange.day => 90,
     ChartRange.week => 52,
     ChartRange.month => 24,
@@ -142,23 +151,30 @@ class ChartPeriod {
 
   double get spanMinutes => end.difference(start).inMinutes.toDouble();
 
-  /// Chart resolution: raw 10-minute windows for a day, hourly averages for a
-  /// week and 6-hour averages for a month, so long ranges stay readable.
+  /// Chart resolution. The gateway stores one record per 10 minutes; each
+  /// chart point is the plain average of the records inside its slot:
+  ///  - hour:  the raw 10-minute records (6 points)
+  ///  - day:   one point per hour (up to 6 records each)
+  ///  - week:  one point per calendar day (up to 144 records each)
+  ///  - month: one point per calendar day (up to 144 records each)
   Duration get bucket => switch (range) {
-    ChartRange.day => windowLength10,
-    ChartRange.week => const Duration(hours: 1),
-    ChartRange.month => const Duration(hours: 6),
+    ChartRange.hour => windowLength10,
+    ChartRange.day => const Duration(hours: 1),
+    ChartRange.week => const Duration(days: 1),
+    ChartRange.month => const Duration(days: 1),
   };
 
   /// Points further apart than this are not joined by a line (missing data).
   Duration get joinGap => switch (range) {
-    ChartRange.day => const Duration(minutes: 35),
-    ChartRange.week => const Duration(hours: 3),
-    ChartRange.month => const Duration(hours: 14),
+    ChartRange.hour => const Duration(minutes: 15), // one missing record breaks
+    ChartRange.day => const Duration(minutes: 90), // one missing hour breaks
+    ChartRange.week => const Duration(hours: 36), // one missing day breaks
+    ChartRange.month => const Duration(hours: 36), // one missing day breaks
   };
 
   /// Distance between x-axis labels, in minutes.
   double get tickMinutes => switch (range) {
+    ChartRange.hour => 10,
     ChartRange.day => 240,
     ChartRange.week => 1440,
     ChartRange.month => 7 * 1440,
@@ -168,6 +184,10 @@ class ChartPeriod {
 
   String get title {
     switch (range) {
+      case ChartRange.hour:
+        if (offset == 0) return 'This hour';
+        if (offset == 1) return 'Previous hour';
+        return DateFormat('h a').format(start);
       case ChartRange.day:
         if (offset == 0) return 'Today';
         if (offset == 1) return 'Yesterday';
@@ -186,6 +206,10 @@ class ChartPeriod {
   String get subtitle {
     final last = end.subtract(const Duration(days: 1));
     switch (range) {
+      case ChartRange.hour:
+        return '${DateFormat('MMM d').format(start)}, '
+            '${DateFormat('h:mm').format(start)} – '
+            '${DateFormat('h:mm a').format(end)}';
       case ChartRange.day:
         return DateFormat('MMM d, y').format(start);
       case ChartRange.week:

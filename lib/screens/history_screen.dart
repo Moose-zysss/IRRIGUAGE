@@ -388,9 +388,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  /// Day / Week / Month as a small drop-down instead of a full-width switch.
+  /// Hour / Day / Week / Month as a small drop-down instead of a full-width switch.
   Widget _rangeMenu() {
     const labels = {
+      ChartRange.hour: 'Hour',
       ChartRange.day: 'Day',
       ChartRange.week: 'Week',
       ChartRange.month: 'Month',
@@ -538,7 +539,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 // ===================================================================
-// One page of the chart (one day / week / month)
+// One page of the chart (one hour / day / week / month)
 // ===================================================================
 class _ChartPage extends StatelessWidget {
   const _ChartPage({
@@ -623,8 +624,9 @@ class _ChartPage extends StatelessWidget {
       final spots = <FlSpot>[];
       double? prevX;
       void breakLine() {
-        if (spots.isNotEmpty && !spots.last.isNull())
+        if (spots.isNotEmpty && !spots.last.isNull()) {
           spots.add(FlSpot.nullSpot);
+        }
         prevX = null;
       }
 
@@ -648,11 +650,10 @@ class _ChartPage extends StatelessWidget {
       Color color, {
       bool fill = false,
     }) {
-      final points = spots.where((s) => !s.isNull()).length;
       return LineChartBarData(
         spots: spots,
         isCurved: true,
-        curveSmoothness: 0.3,
+        curveSmoothness: 0.5,
         preventCurveOverShooting: true,
         isStrokeCapRound: true,
         barWidth: 3.2,
@@ -668,11 +669,12 @@ class _ChartPage extends StatelessWidget {
             end: Alignment.bottomCenter,
           ),
         ),
-        // Dots for sparse data and for readings with no neighbour to join.
+        // Points are hidden; only a reading with no neighbour to join keeps a
+        // dot, otherwise it would not be drawn at all. A touch still shows
+        // the point it lands on.
         dotData: FlDotData(
           show: true,
           checkToShowDot: (spot, bar) {
-            if (points <= 40) return true;
             final i = bar.spots.indexOf(spot);
             final before = i <= 0 || bar.spots[i - 1].isNull();
             final after =
@@ -736,6 +738,7 @@ class _ChartPage extends StatelessWidget {
     }
 
     String tickLabel(DateTime t) => switch (period.range) {
+      ChartRange.hour => DateFormat('h:mm').format(t),
       ChartRange.day => DateFormat('h a').format(t),
       ChartRange.week => DateFormat('EEE').format(t),
       ChartRange.month => DateFormat('MMM d').format(t),
@@ -838,13 +841,21 @@ class _ChartPage extends StatelessWidget {
                 final s = spots[i];
                 final b = byX[s.x];
                 if (b == null) return null;
+                // Hour / day points are time slots, week / month points are days.
+                final when =
+                    (period.range == ChartRange.week ||
+                            period.range == ChartRange.month)
+                        ? DateFormat('EEE, MMM d').format(b.start)
+                        : '${DateFormat('EEE, MMM d').format(b.start)}, '
+                            '${timeFmt.format(b.start)} – ${timeFmt.format(b.end)}';
+                final extra = [
+                  if (period.range != ChartRange.hour)
+                    '${b.count} reading${b.count == 1 ? '' : 's'}',
+                  if (b.pump) 'Pump on',
+                ].join(' · ');
                 final head =
-                    i == 0
-                        ? '${DateFormat('EEE, MMM d').format(b.start)}, '
-                            '${timeFmt.format(b.start)} – ${timeFmt.format(b.end)}'
-                            '${b.pump ? '  (Pump on)' : ''}\n'
-                        : '';
-                final avg = period.range == ChartRange.day ? '' : ' avg';
+                    i == 0 ? '$when\n${extra.isEmpty ? '' : '$extra\n'}' : '';
+                final avg = period.range == ChartRange.hour ? '' : ' avg';
                 final body =
                     kinds[s.barIndex]
                         ? 'Moisture ${b.moisture.round()}%$avg'
@@ -910,7 +921,9 @@ class _StatsSection extends StatelessWidget {
       until.difference(period.start).inMinutes ~/ 10,
     );
     final stamp = DateFormat(
-      period.range == ChartRange.day ? 'h:mm a' : 'MMM d',
+      (period.range == ChartRange.hour || period.range == ChartRange.day)
+          ? 'h:mm a'
+          : 'MMM d',
     );
     final avgStatus = HistoryStyle.status(sum / n);
 

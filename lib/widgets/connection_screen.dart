@@ -25,6 +25,9 @@ class _T {
   static const rSheet = 40.0;
 }
 
+/// Outcome of validating a Device ID against Firestore.
+enum _DeviceCheck { found, notFound, unreachable }
+
 class ConnectionScreen extends StatefulWidget {
   const ConnectionScreen({super.key});
 
@@ -73,8 +76,18 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
+  /// Cheap pre-check that a network interface is up. This is only a fast-fail
+  /// for the UX: it cannot tell Wi-Fi-without-internet apart from real
+  /// connectivity, so the server round-trip in [_validateDeviceInFirestore]
+  /// remains the source of truth.
+  ///
+  /// connectivity_plus 6.x returns a List, older versions a single value;
+  /// handle both so the check can never silently pass.
   Future<bool> _hasInternet() async {
-    final result = await Connectivity().checkConnectivity();
+    final dynamic result = await Connectivity().checkConnectivity();
+    if (result is List) {
+      return result.isNotEmpty && !result.contains(ConnectivityResult.none);
+    }
     return result != ConnectivityResult.none;
   }
 
@@ -167,22 +180,37 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
-  // Returns: 0 = not found, 1 = found, -1 = error (network)
-  Future<int> _validateDeviceInFirestore(String deviceId) async {
+  /// Verifies the Device ID against Firestore using the *server* only.
+  ///
+  /// A default `get()` silently falls back to the local cache when offline,
+  /// which made previously-seen IDs "validate" without any connection.
+  /// `Source.server` forces a real round-trip and throws when unreachable.
+  Future<_DeviceCheck> _validateDeviceInFirestore(String deviceId) async {
     try {
-      final doc =
-          await FirebaseFirestore.instance
-              .collection('sensors')
-              .doc(deviceId)
-              .get();
-      return doc.exists ? 1 : 0;
+      final doc = await FirebaseFirestore.instance
+          .collection('sensors')
+          .doc(deviceId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
+
+      // Defensive: never trust cached data for an auth-style check.
+      if (doc.metadata.isFromCache) return _DeviceCheck.unreachable;
+
+      return doc.exists ? _DeviceCheck.found : _DeviceCheck.notFound;
+    } on TimeoutException {
+      debugPrint('Firestore check timed out');
+      return _DeviceCheck.unreachable;
+    } on FirebaseException catch (e) {
+      debugPrint('Firestore check error [${e.code}]: ${e.message}');
+      return _DeviceCheck.unreachable;
     } catch (e) {
       debugPrint('Firestore check error: $e');
-      return -1;
+      return _DeviceCheck.unreachable;
     }
   }
 
   Future<void> _connect() async {
+    if (_isConnecting) return; // ignore double taps / repeated submits
     FocusScope.of(context).unfocus();
 
     final deviceId = _deviceIdController.text.trim();
@@ -198,29 +226,33 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     setState(() => _isConnecting = true);
 
-    if (!await _hasInternet()) {
+    try {
+      if (!await _hasInternet()) {
+        if (!mounted) return;
+        _showError('No internet connection. Please check your network.');
+        return;
+      }
+
+      final result = await _validateDeviceInFirestore(deviceId);
       if (!mounted) return;
-      setState(() => _isConnecting = false);
-      _showError('No internet connection. Please check your network.');
-      return;
+
+      switch (result) {
+        case _DeviceCheck.unreachable:
+          _showError(
+            'Could not reach the server. Check your connection and try again.',
+          );
+          return;
+        case _DeviceCheck.notFound:
+          _showError('Device not found. Please check the ID and try again.');
+          return;
+        case _DeviceCheck.found:
+          ConnectionService().connect(deviceId, _connectionMethod);
+          _showSuccessDialog(deviceId, 'Remote access via Device ID');
+      }
+    } finally {
+      // Single place that always clears the busy state.
+      if (mounted) setState(() => _isConnecting = false);
     }
-
-    final validation = await _validateDeviceInFirestore(deviceId);
-    if (!mounted) return;
-    if (validation == -1) {
-      setState(() => _isConnecting = false);
-      _showError('Network error. Please try again.');
-      return;
-    } else if (validation == 0) {
-      setState(() => _isConnecting = false);
-      _showError('Device not found. Please check the ID and try again.');
-      return;
-    }
-
-    ConnectionService().connect(deviceId, _connectionMethod);
-
-    setState(() => _isConnecting = false);
-    _showSuccessDialog(deviceId, 'Remote access via Device ID');
   }
 
   /// The scanner only supplies the Device ID. The connection method and

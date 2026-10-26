@@ -339,16 +339,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SizedBox(
           width: double.infinity,
           height: 48,
-          child: OutlinedButton.icon(
+          child: ElevatedButton(
             onPressed: _confirmSignOut,
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('Sign out'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.redAccent.shade100,
-              side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.7)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD64545),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              side: BorderSide.none,
               shape: const StadiumBorder(),
-              textStyle: const TextStyle(fontWeight: FontWeight.w600),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.normal,
+              ),
             ),
+            child: const Text('Sign out'),
           ),
         ),
         const SizedBox(height: 8),

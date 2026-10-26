@@ -31,47 +31,6 @@ class DashboardScreen extends StatelessWidget {
           const AppHeader(),
           const SizedBox(height: 16),
 
-          // Bluetooth freshness banner (never shown for the remote source).
-          // Kept outside the scroll area so it is always visible.
-          Consumer<SensorProvider>(
-            builder: (ctx, sensor, _) {
-              final notice = sensor.staleNotice;
-              if (notice == null) return const SizedBox.shrink();
-              return Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.orangeAccent),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      color: Colors.orangeAccent,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        notice,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-
           // Tight spacing, and FittedBox scales the whole page down if it is
           // still taller than the screen, so it always fits without scrolling.
           Expanded(

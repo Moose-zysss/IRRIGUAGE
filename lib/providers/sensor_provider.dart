@@ -59,23 +59,42 @@ class SensorProvider extends ChangeNotifier {
   // ============================================================
 
   String dataSource = 'none';
-  bool sensor1Valid = true;
-  bool sensor2Valid = true;
-  bool sensor3Valid = true;
-  bool humidityValid = true;
-  bool temperatureValid = true;
+
+  // Nothing is valid until a source actually delivers a value.
+  bool sensor1Valid = false;
+  bool sensor2Valid = false;
+  bool sensor3Valid = false;
+  bool humidityValid = false;
+  bool temperatureValid = false;
   bool isStale = false;
 
   bool get isBluetoothSource => dataSource == 'bluetooth';
 
+  /// Remote source only: Firestore cannot reach the server (no internet), so
+  /// the dashboard shows no data instead of cached values.
+  bool isOffline = false;
+  Timer? _offlineTimer;
+
+  /// Remote source only: the server IS reachable, but the device is not
+  /// delivering usable data (document missing / empty, or listener error).
+  /// Drives the "Device disconnected" status bar.
+  bool remoteNoData = false;
+
+  /// Firestore must stay on its cache this long before we call it "offline",
+  /// so the brief cache-first snapshot at start-up does not flash the banner.
+  static const Duration _offlineGrace = Duration(seconds: 3);
+
   /// Text for the dashboard banner, null when data is live.
   String? get staleNotice {
+    if (dataSource == 'remote' && isOffline) {
+      return 'No internet connection - no data available';
+    }
     if (dataSource != 'bluetooth') return null;
     final ble = BleGatewayService();
     if (!ble.isReady) {
       return ble.state == BleLinkState.reconnecting
           ? 'Bluetooth link lost - reconnecting...'
-          : 'Bluetooth disconnected - showing last known values';
+          : 'Bluetooth disconnected';
     }
     if (ble.gatewayQuiet) return 'Gateway is not responding';
     if (isStale) return 'Sensors are not reporting - showing last known values';
@@ -163,6 +182,9 @@ class SensorProvider extends ChangeNotifier {
       // always notify; checking isConnected afterwards would never fire.
       _stopBleSource(disconnectLink: true);
       _stopFirestoreListener();
+      // Not connected to a gateway or a remote device: no data to show.
+      dataSource = 'none';
+      _markAllUnavailable(stale: false);
       notifyListeners();
     }
   }
@@ -179,49 +201,66 @@ class SensorProvider extends ChangeNotifier {
   void _startFirestoreListener(String deviceId) {
     _stopFirestoreListener();
 
-    // Point the history screen at the same device.
-    historyProvider.setDevice(deviceId);
+    // Point the history screen at the same device. Deferred: this can run
+    // while the widget tree is building (SensorProvider is created lazily),
+    // and setDevice() notifies listeners.
+    Future.microtask(() => historyProvider.setDevice(deviceId));
 
     final docRef = FirebaseFirestore.instance
         .collection('sensors')
         .doc(deviceId);
 
-    _firestoreSubscription = docRef.snapshots().listen(
-      (snapshot) {
-        if (!snapshot.exists) {
-          debugPrint('Sensor document does not exist: sensors/$deviceId');
+    // Metadata changes tell us when Firestore loses / regains the server.
+    _firestoreSubscription = docRef
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snapshot) {
+            if (snapshot.metadata.isFromCache) {
+              // Answered from the on-device cache: the server is not reachable.
+              _offlineTimer ??= Timer(_offlineGrace, _enterOffline);
+              if (isOffline) return; // never show cached values while offline
+              if (!snapshot.exists) return; // empty cache, wait for the server
+            } else {
+              _offlineTimer?.cancel();
+              _offlineTimer = null;
+              isOffline = false;
+            }
 
-          if (isConnected) {
-            isConnected = false;
-            notifyListeners();
-          }
+            if (!snapshot.exists) {
+              debugPrint('Sensor document does not exist: sensors/$deviceId');
+              _showNoRemoteData();
+              return;
+            }
 
-          return;
-        }
+            final data = snapshot.data();
 
-        final data = snapshot.data();
+            if (data == null) {
+              _showNoRemoteData();
+              return;
+            }
 
-        if (data == null) {
-          return;
-        }
+            _updateFromSnapshot(data);
 
-        _updateFromSnapshot(data);
+            // The server answered; is there anything usable in the document?
+            final noData = !_hasAnyValidReading;
+            final noDataChanged = remoteNoData != noData;
+            remoteNoData = noData;
 
-        if (!isConnected) {
-          isConnected = true;
-          _hasEverConnected = true;
-          notifyListeners();
-        }
-      },
-      onError: (error) {
-        debugPrint('Firestore sensor listener error: $error');
+            if (!isConnected) {
+              isConnected = true;
+              _hasEverConnected = true;
+              notifyListeners();
+            } else if (noDataChanged) {
+              notifyListeners();
+            }
+          },
+          onError: (error) {
+            debugPrint('Firestore sensor listener error: $error');
 
-        _stopFirestoreListener();
-
-        isConnected = false;
-        notifyListeners();
-      },
-    );
+            _stopFirestoreListener();
+            _showNoRemoteData();
+          },
+        );
 
     debugPrint('Listening to sensors/$deviceId');
   }
@@ -233,6 +272,10 @@ class SensorProvider extends ChangeNotifier {
   void _stopFirestoreListener() {
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
+    _offlineTimer?.cancel();
+    _offlineTimer = null;
+    isOffline = false;
+    remoteNoData = false;
 
     isConnected = false;
 
@@ -242,6 +285,29 @@ class SensorProvider extends ChangeNotifier {
     pump1Active = false;
     pump2Active = false;
     pump3Active = false;
+  }
+
+  // ============================================================
+  // NO REMOTE DATA
+  //
+  // Firestore gave nothing usable (document missing, empty, or the listener
+  // failed, e.g. permission denied). Show "--" / "No data" on the dashboard,
+  // exactly like the Bluetooth source does, instead of old or zero values.
+  // ============================================================
+
+  void _enterOffline() {
+    _offlineTimer = null;
+    if (dataSource != 'remote' || _firestoreSubscription == null) return;
+    isOffline = true;
+    _showNoRemoteData();
+  }
+
+  void _showNoRemoteData() {
+    _markAllUnavailable(stale: false); // isStale is Bluetooth-only
+    isConnected = false;
+    // Offline is its own status; "no data" means the server was reachable.
+    remoteNoData = !isOffline;
+    notifyListeners();
   }
 
   // ============================================================
@@ -485,9 +551,17 @@ class SensorProvider extends ChangeNotifier {
     humidityValid = false;
     temperatureValid = false;
     isStale = false;
+    remoteNoData = false;
   }
 
-  void _markAllUnavailable() {
+  bool get _hasAnyValidReading =>
+      sensor1Valid ||
+      sensor2Valid ||
+      sensor3Valid ||
+      humidityValid ||
+      temperatureValid;
+
+  void _markAllUnavailable({bool stale = true}) {
     soilMoisture1 = 0.0;
     soilMoisture2 = 0.0;
     soilMoisture3 = 0.0;
@@ -501,7 +575,7 @@ class SensorProvider extends ChangeNotifier {
     pump1Active = false;
     pump2Active = false;
     pump3Active = false;
-    isStale = true;
+    isStale = stale;
   }
 
   void _startBleSource(String deviceId) {
@@ -521,7 +595,7 @@ class SensorProvider extends ChangeNotifier {
     }
 
     _bleListening = true;
-    historyProvider.setDevice(deviceId);
+    Future.microtask(() => historyProvider.setDevice(deviceId));
 
     ble.addListener(_onBleStateChanged);
     _bleLiveSub = ble.liveStream.listen(_updateFromBle);
@@ -564,6 +638,11 @@ class SensorProvider extends ChangeNotifier {
 
     if (isConnected != ble.isReady) {
       isConnected = ble.isReady;
+      changed = true;
+    }
+    // Link to the gateway is down: show no data instead of old values.
+    if (!ble.isReady && _hasAnyValidReading) {
+      _markAllUnavailable();
       changed = true;
     }
     if (_recomputeBleStale()) changed = true;
