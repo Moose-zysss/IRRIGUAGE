@@ -38,6 +38,7 @@ class BleProto {
   static const int legacyLiveLength = 17; // firmware without temperature
   static const int maxDurationS = 900; // gateway CONFIG_MAX_DURATION_S
   static const int maxHistoryRequest = 10;
+  static const int historyRecordFormat = 1; // highest layout this app parses
 }
 
 /// Thrown for malformed / truncated / incompatible payloads.
@@ -417,12 +418,16 @@ class GatewayHistoryRecord {
   final int windowStart;
   final int averageMoisture;
   final int? averageHumidity;
+
+  /// Degrees Celsius (0.1 resolution). Null = no reading / old firmware.
+  final double? averageTemperature;
   final bool pumpOn;
 
   const GatewayHistoryRecord({
     required this.windowStart,
     required this.averageMoisture,
     required this.averageHumidity,
+    this.averageTemperature,
     required this.pumpOn,
   });
 
@@ -467,20 +472,36 @@ class HistoryAssembler {
     }
 
     final n = b.getUint8(3);
-    if (data.length != 5 + n * 7) {
+    // Byte 4 = record layout: 0 = 7-byte records (firmware without
+    // temperature), 1 = 9-byte records with an int16 temperature.
+    final fmt = b.getUint8(4);
+    if (fmt > BleProto.historyRecordFormat) {
+      throw BleProtocolException('Unsupported history record format $fmt');
+    }
+    final recLen = fmt == 0 ? 7 : 9;
+    if (data.length != 5 + n * recLen) {
       throw const BleProtocolException('Truncated history page');
     }
     for (var i = 0; i < n; i++) {
-      final o = 5 + i * 7;
+      final o = 5 + i * recLen;
       final m = b.getUint8(o + 4);
       final h = b.getUint8(o + 5);
       final pf = b.getUint8(o + 6);
       if (m > 100) continue; // never accept an impossible average
+
+      double? temp;
+      if (fmt >= 1) {
+        final raw = b.getInt16(o + 7, Endian.little); // tenths of a degree C
+        if (raw != BleProto.invalidTemp && raw >= -400 && raw <= 1250) {
+          temp = raw / 10.0;
+        }
+      }
       records.add(
         GatewayHistoryRecord(
           windowStart: b.getUint32(o, Endian.little),
           averageMoisture: m,
           averageHumidity: h <= 100 ? h : null,
+          averageTemperature: temp,
           pumpOn: (pf & 7) != 0,
         ),
       );

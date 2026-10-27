@@ -12,6 +12,15 @@ import '../widgets/history_style.dart';
 import '../widgets/period_loader.dart';
 import 'readings_screen.dart';
 
+/// Line colour for temperature. Kept here so the screen compiles without
+/// changes to HistoryStyle; move it there if you prefer one palette file.
+const Color _temperatureColor = Color(0xFFD64545);
+
+/// Series that can be toggled on the chart.
+enum _Series { moisture, humidity, temperature }
+
+String _formatTemp(double v) => '${v.toStringAsFixed(1)}°C';
+
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
@@ -24,6 +33,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   int _offset = 0; // 0 = current period, 1 = the one before, ...
   bool _showMoisture = true;
   bool _showHumidity = true;
+  bool _showTemperature = true;
+  bool _showStats = false; // summary is hidden until the chart card is tapped
   PageController _pages = PageController();
 
   @override
@@ -53,15 +64,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  void _toggle({required bool moisture}) {
+  void _toggle(_Series s) {
     // Error prevention: never allow an empty chart.
-    if (moisture) {
-      if (_showMoisture && !_showHumidity) return;
-      setState(() => _showMoisture = !_showMoisture);
-    } else {
-      if (_showHumidity && !_showMoisture) return;
-      setState(() => _showHumidity = !_showHumidity);
-    }
+    final visible = [_showMoisture, _showHumidity, _showTemperature];
+    if (visible[s.index] && visible.where((v) => v).length == 1) return;
+    setState(() {
+      switch (s) {
+        case _Series.moisture:
+          _showMoisture = !_showMoisture;
+        case _Series.humidity:
+          _showHumidity = !_showHumidity;
+        case _Series.temperature:
+          _showTemperature = !_showTemperature;
+      }
+    });
   }
 
   void _openReadings() {
@@ -88,18 +104,48 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: SafeArea(
               top: false,
+              bottom: false, // the nav bar space is reserved explicitly below
               child: Consumer<HistoryProvider>(
                 builder:
                     (ctx, p, _) => RefreshIndicator(
                       onRefresh: p.refresh,
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                        children: [
-                          _buildNowCard(p),
-                          const SizedBox(height: 12),
-                          _buildChartCard(p),
-                        ],
+                      child: LayoutBuilder(
+                        builder: (ctx, c) {
+                          // Roomy screens: the chart card fills what is left
+                          // so everything fits, with a gap above the nav bar.
+                          // Small screens: fixed chart height, page scrolls.
+                          // Space taken by the floating nav bar (~72) + system
+                          // gesture inset + a small gap above it.
+                          final reserve =
+                              72.0 + MediaQuery.of(ctx).viewPadding.bottom + 20;
+                          final fits = c.maxHeight - reserve >= 480;
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              0,
+                              16,
+                              fits ? 0 : reserve,
+                            ),
+                            child: SizedBox(
+                              height: fits ? c.maxHeight - reserve : null,
+                              child: Column(
+                                mainAxisSize:
+                                    fits ? MainAxisSize.max : MainAxisSize.min,
+                                children: [
+                                  _buildNowCard(p),
+                                  const SizedBox(height: 12),
+                                  if (fits)
+                                    Expanded(
+                                      child: _buildChartCard(p, fill: true),
+                                    )
+                                  else
+                                    _buildChartCard(p),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
               ),
@@ -176,22 +222,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ],
                 ),
               ),
+              // Humidity and temperature stacked: narrow, so it never pushes
+              // the moisture value off small screens.
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
+                  _miniStat(
                     'Humidity',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  Text(
                     latest.humidity == null
                         ? '—'
                         : '${latest.humidity!.round()}%',
-                    style: const TextStyle(
-                      color: HistoryStyle.humidity,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    HistoryStyle.humidity,
+                  ),
+                  const SizedBox(height: 4),
+                  _miniStat(
+                    'Temp',
+                    latest.temperature == null
+                        ? '—'
+                        : '${latest.temperature!.round()}°C',
+                    _temperatureColor,
                   ),
                 ],
               ),
@@ -282,97 +331,188 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  Widget _miniStat(String label, String value, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
   // --------------------------------------------------------- chart card
-  Widget _buildChartCard(HistoryProvider p) {
+  Widget _buildChartCard(HistoryProvider p, {bool fill = false}) {
     final period = ChartPeriod(_range, _offset);
     final maxOffset = ChartPeriod.maxOffsetFor(_range);
-
-    return Container(
-      decoration: HistoryStyle.panel(),
-      padding: const EdgeInsets.fromLTRB(10, 8, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // One compact header: previous / title / next / (latest) / range menu.
-          Row(
-            children: [
-              _navButton(
-                Icons.chevron_left,
-                'Earlier',
-                _offset < maxOffset ? () => _goTo(_offset + 1) : null,
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      period.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HistoryStyle.title,
-                    ),
-                    Text(
-                      period.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HistoryStyle.caption,
-                    ),
-                  ],
-                ),
-              ),
-              _navButton(
-                Icons.chevron_right,
-                'Later',
-                _offset > 0 ? () => _goTo(_offset - 1) : null,
-              ),
-              if (_offset > 0)
+    // Tapping the card shows / hides the summary. Taps on the buttons and the
+    // legend toggles are handled by those widgets and do not reach this.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => setState(() => _showStats = !_showStats),
+      child: Container(
+        decoration: HistoryStyle.panel(),
+        padding: const EdgeInsets.fromLTRB(10, 8, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // One compact header: previous / title / next / (latest) / range menu.
+            Row(
+              children: [
                 _navButton(
-                  Icons.last_page,
-                  'Back to latest',
-                  () => _pages.jumpToPage(0),
+                  Icons.chevron_left,
+                  'Earlier',
+                  _offset < maxOffset ? () => _goTo(_offset + 1) : null,
                 ),
-              const SizedBox(width: 6),
-              _rangeMenu(),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: _buildLegend(),
-          ),
-          const SizedBox(height: 6),
-
-          // Swipe right = earlier (page 0 is the newest, shown at the right).
-          SizedBox(
-            height: 200,
-            child: PageView.builder(
-              key: ValueKey(_range),
-              controller: _pages,
-              reverse: true,
-              itemCount: maxOffset + 1,
-              onPageChanged: (i) => setState(() => _offset = i),
-              itemBuilder:
-                  (ctx, i) => _ChartPage(
-                    period: ChartPeriod(_range, i),
-                    showMoisture: _showMoisture,
-                    showHumidity: _showHumidity,
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        period.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HistoryStyle.title,
+                      ),
+                      Text(
+                        period.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HistoryStyle.caption,
+                      ),
+                    ],
                   ),
+                ),
+                _navButton(
+                  Icons.chevron_right,
+                  'Later',
+                  _offset > 0 ? () => _goTo(_offset - 1) : null,
+                ),
+                if (_offset > 0)
+                  _navButton(
+                    Icons.last_page,
+                    'Back to latest',
+                    () => _pages.jumpToPage(0),
+                  ),
+                const SizedBox(width: 6),
+                _rangeMenu(),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          const Divider(color: Colors.white24, height: 1),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: PeriodLoader(
-              period: period,
-              builder: (ctx, st) => _StatsSection(period: period, state: st),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: _buildLegend(),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+
+            // Swipe right = earlier (page 0 is the newest, shown at the right).
+            // The chart grows with the screen; the stats float over its bottom.
+            _chartBox(
+              fill: fill,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    key: ValueKey(_range),
+                    controller: _pages,
+                    reverse: true,
+                    itemCount: maxOffset + 1,
+                    onPageChanged: (i) => setState(() => _offset = i),
+                    itemBuilder:
+                        (ctx, i) => _ChartPage(
+                          period: ChartPeriod(_range, i),
+                          showMoisture: _showMoisture,
+                          showHumidity: _showHumidity,
+                          showTemperature: _showTemperature,
+                        ),
+                  ),
+                  Positioned(
+                    left: 4,
+                    right: 4,
+                    bottom: 4,
+                    child: IgnorePointer(
+                      ignoring: !_showStats,
+                      child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        offset:
+                            _showStats ? Offset.zero : const Offset(0, 0.15),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 220),
+                          opacity: _showStats ? 1 : 0,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xF2102A22),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black54,
+                                  blurRadius: 16,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child:
+                                _showStats
+                                    ? PeriodLoader(
+                                      period: period,
+                                      builder:
+                                          (ctx, st) => _StatsSection(
+                                            period: period,
+                                            state: st,
+                                          ),
+                                    )
+                                    : const SizedBox(width: double.infinity),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Always-visible hint, so the tap target is discoverable even where
+            // the chart itself swallows touches (tooltips).
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _showStats ? 'Hide details' : 'Tap for details',
+                    style: HistoryStyle.note,
+                  ),
+                  Icon(
+                    _showStats ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                    color: Colors.white54,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// Fills the remaining card height when [fill], otherwise a fixed height.
+  Widget _chartBox({required bool fill, required Widget child}) =>
+      fill ? Expanded(child: child) : SizedBox(height: 230, child: child);
 
   Widget _navButton(IconData icon, String tooltip, VoidCallback? onTap) {
     return IconButton(
@@ -462,13 +602,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
           'Moisture',
           HistoryStyle.moisture,
           _showMoisture,
-          () => _toggle(moisture: true),
+          () => _toggle(_Series.moisture),
         ),
         _seriesToggle(
           'Humidity',
           HistoryStyle.humidity,
           _showHumidity,
-          () => _toggle(moisture: false),
+          () => _toggle(_Series.humidity),
+        ),
+        _seriesToggle(
+          'Temp °C',
+          _temperatureColor,
+          _showTemperature,
+          () => _toggle(_Series.temperature),
         ),
         _legendBox(HistoryStyle.pump.withValues(alpha: 0.45), 'Pump on'),
         _legendBox(Colors.greenAccent.withValues(alpha: 0.25), 'Ideal'),
@@ -546,11 +692,13 @@ class _ChartPage extends StatelessWidget {
     required this.period,
     required this.showMoisture,
     required this.showHumidity,
+    required this.showTemperature,
   });
 
   final ChartPeriod period;
   final bool showMoisture;
   final bool showHumidity;
+  final bool showTemperature;
 
   @override
   Widget build(BuildContext context) {
@@ -725,16 +873,22 @@ class _ChartPage extends StatelessWidget {
     }
 
     final bars = <LineChartBarData>[];
-    final kinds = <bool>[]; // true = moisture, false = humidity
+    final kinds = <_Series>[]; // parallel to `bars`
     if (showMoisture) {
       bars.add(
         line(spotsFor((b) => b.moisture), HistoryStyle.moisture, fill: true),
       );
-      kinds.add(true);
+      kinds.add(_Series.moisture);
     }
     if (showHumidity) {
       bars.add(line(spotsFor((b) => b.humidity), HistoryStyle.humidity));
-      kinds.add(false);
+      kinds.add(_Series.humidity);
+    }
+    // Temperature (°C) shares the 0-100 axis; indoor / greenhouse readings
+    // (roughly 10-40 °C) fit without a second axis.
+    if (showTemperature) {
+      bars.add(line(spotsFor((b) => b.temperature), _temperatureColor));
+      kinds.add(_Series.temperature);
     }
 
     String tickLabel(DateTime t) => switch (period.range) {
@@ -856,10 +1010,11 @@ class _ChartPage extends StatelessWidget {
                 final head =
                     i == 0 ? '$when\n${extra.isEmpty ? '' : '$extra\n'}' : '';
                 final avg = period.range == ChartRange.hour ? '' : ' avg';
-                final body =
-                    kinds[s.barIndex]
-                        ? 'Moisture ${b.moisture.round()}%$avg'
-                        : 'Humidity ${s.y.round()}%$avg';
+                final body = switch (kinds[s.barIndex]) {
+                  _Series.moisture => 'Moisture ${b.moisture.round()}%$avg',
+                  _Series.humidity => 'Humidity ${s.y.round()}%$avg',
+                  _Series.temperature => 'Temp ${_formatTemp(s.y)}$avg',
+                };
                 return LineTooltipItem(
                   '$head$body',
                   const TextStyle(
@@ -897,14 +1052,22 @@ class _StatsSection extends StatelessWidget {
     }
 
     final now = DateTime.now();
-    double sum = 0, humSum = 0;
-    int humCount = 0, pump = 0, ideal = 0;
+    double sum = 0, humSum = 0, tempSum = 0;
+    int humCount = 0, tempCount = 0, pump = 0, ideal = 0;
     var lo = r.first, hi = r.first;
+    MoistureRecord? tLo, tHi;
     for (final x in r) {
       sum += x.averageMoisture;
       if (x.humidity != null) {
         humSum += x.humidity!;
         humCount++;
+      }
+      final t = x.temperature;
+      if (t != null) {
+        tempSum += t;
+        tempCount++;
+        if (tLo == null || t < tLo.temperature!) tLo = x;
+        if (tHi == null || t > tHi.temperature!) tHi = x;
       }
       if (x.averageMoisture < lo.averageMoisture) lo = x;
       if (x.averageMoisture > hi.averageMoisture) hi = x;
@@ -998,6 +1161,30 @@ class _StatsSection extends StatelessWidget {
             cell('Readings', '$n', 'of $expected'),
           ],
         ),
+        if (tempCount > 0) ...[
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              cell(
+                'Avg temp',
+                _formatTemp(tempSum / tempCount),
+                tempCount == n ? null : '$tempCount of $n readings',
+                color: _temperatureColor,
+              ),
+              cell(
+                'Coolest',
+                _formatTemp(tLo!.temperature!),
+                stamp.format(tLo.timestamp),
+              ),
+              cell(
+                'Warmest',
+                _formatTemp(tHi!.temperature!),
+                stamp.format(tHi.timestamp),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

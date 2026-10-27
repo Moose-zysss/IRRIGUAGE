@@ -6,6 +6,9 @@ import '../widgets/gradient_background.dart';
 import '../widgets/history_style.dart';
 import '../widgets/period_loader.dart';
 
+/// Same colour as the temperature line on the History chart (#D64545).
+const Color _temperatureColor = Color(0xFFD64545);
+
 enum _PumpFilter { all, on, off }
 
 /// Opened from the bell button on the History screen. Lists the saved
@@ -381,6 +384,14 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                         'Humidity ${r.humidity!.round()}%',
                         style: const TextStyle(
                           color: HistoryStyle.humidity,
+                          fontSize: 11,
+                        ),
+                      ),
+                    if (r.temperature != null)
+                      Text(
+                        'Temp ${r.temperature!.toStringAsFixed(1)}°C',
+                        style: const TextStyle(
+                          color: _temperatureColor,
                           fontSize: 11,
                         ),
                       ),

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 /// `/history/{deviceId}/records/{windowStartEpoch}`.
 ///
 /// Firestore fields: averageMoisture (int), averageHumidity (int, optional),
+/// averageTemperature (int/double, optional, °C),
 /// pumpStatus (bool: pump was on at any point in the window),
 /// historyTimeStamp (Timestamp = END of the window).
 class MoistureRecord {
@@ -19,6 +20,10 @@ class MoistureRecord {
 
   /// Null when the window had no valid humidity reading.
   final double? humidity;
+
+  /// Air temperature in °C. Null when the window had no valid reading
+  /// (also for records written before temperature was stored).
+  final double? temperature;
   final bool pumpActive;
 
   const MoistureRecord({
@@ -26,6 +31,7 @@ class MoistureRecord {
     required this.timestamp,
     required this.averageMoisture,
     required this.humidity,
+    this.temperature,
     required this.pumpActive,
   });
 
@@ -39,12 +45,14 @@ class MoistureRecord {
     if (ts is! Timestamp || moisture is! num) return null;
 
     final humidity = data['averageHumidity'];
+    final temperature = data['averageTemperature'];
     final pump = data['pumpStatus'];
     return MoistureRecord(
       id: id,
       timestamp: ts.toDate(),
       averageMoisture: moisture.toDouble(),
       humidity: humidity is num ? humidity.toDouble() : null,
+      temperature: temperature is num ? temperature.toDouble() : null,
       // Older test records stored a pump bitmask (int); treat non-zero as on.
       pumpActive: pump is bool ? pump : (pump is num && pump != 0),
     );
@@ -56,6 +64,7 @@ class HistoryStats {
   final int count;
   final double avgMoisture;
   final double? avgHumidity;
+  final double? avgTemperature;
   final MoistureRecord lowest;
   final MoistureRecord highest;
   final int pumpIntervals;
@@ -65,6 +74,7 @@ class HistoryStats {
     required this.count,
     required this.avgMoisture,
     required this.avgHumidity,
+    this.avgTemperature,
     required this.lowest,
     required this.highest,
     required this.pumpIntervals,
@@ -227,6 +237,7 @@ class ChartBucket {
     required this.end,
     required this.moisture,
     required this.humidity,
+    this.temperature,
     required this.pump,
     required this.count,
   });
@@ -235,6 +246,7 @@ class ChartBucket {
   final DateTime end;
   final double moisture;
   final double? humidity;
+  final double? temperature;
   final bool pump; // pump was on at any time in this slot
   final int count;
 
@@ -259,14 +271,18 @@ List<ChartBucket> buildBuckets(
       () {
         final g = groups[k]!;
         final start = period.start.add(Duration(minutes: k * minutes));
-        double m = 0, h = 0;
-        int hc = 0;
+        double m = 0, h = 0, t = 0;
+        int hc = 0, tc = 0;
         bool pump = false;
         for (final r in g) {
           m += r.averageMoisture;
           if (r.humidity != null) {
             h += r.humidity!;
             hc++;
+          }
+          if (r.temperature != null) {
+            t += r.temperature!;
+            tc++;
           }
           pump = pump || r.pumpActive;
         }
@@ -275,6 +291,7 @@ List<ChartBucket> buildBuckets(
           end: start.add(period.bucket),
           moisture: m / g.length,
           humidity: hc == 0 ? null : h / hc,
+          temperature: tc == 0 ? null : t / tc,
           pump: pump,
           count: g.length,
         );
@@ -522,8 +539,8 @@ class HistoryProvider extends ChangeNotifier {
     final r = last24h;
     if (r.isEmpty) return null;
 
-    double sum = 0, humSum = 0;
-    int humCount = 0, pump = 0;
+    double sum = 0, humSum = 0, tempSum = 0;
+    int humCount = 0, tempCount = 0, pump = 0;
     var lo = r.first, hi = r.first;
     DateTime? lastPump;
     for (final x in r) {
@@ -531,6 +548,10 @@ class HistoryProvider extends ChangeNotifier {
       if (x.humidity != null) {
         humSum += x.humidity!;
         humCount++;
+      }
+      if (x.temperature != null) {
+        tempSum += x.temperature!;
+        tempCount++;
       }
       if (x.averageMoisture < lo.averageMoisture) lo = x;
       if (x.averageMoisture > hi.averageMoisture) hi = x;
@@ -543,6 +564,7 @@ class HistoryProvider extends ChangeNotifier {
       count: r.length,
       avgMoisture: sum / r.length,
       avgHumidity: humCount == 0 ? null : humSum / humCount,
+      avgTemperature: tempCount == 0 ? null : tempSum / tempCount,
       lowest: lo,
       highest: hi,
       pumpIntervals: pump,

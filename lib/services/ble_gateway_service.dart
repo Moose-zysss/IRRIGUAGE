@@ -12,8 +12,8 @@ import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../providers/connection_service.dart';
-import 'ble_protocol.dart';
 import '../providers/history_provider.dart' show MoistureRecord;
+import 'ble_protocol.dart';
 
 enum BleLinkState {
   idle,
@@ -107,8 +107,8 @@ class BleGatewayService extends ChangeNotifier {
   /// True when the link is up but the gateway has not sent data for too long.
   bool get gatewayQuiet =>
       _state == BleLinkState.ready &&
-          (_lastLiveAt == null ||
-              DateTime.now().difference(_lastLiveAt!) > quietAfter);
+      (_lastLiveAt == null ||
+          DateTime.now().difference(_lastLiveAt!) > quietAfter);
 
   bool get isReady => _state == BleLinkState.ready;
 
@@ -138,12 +138,11 @@ class BleGatewayService extends ChangeNotifier {
   // ---------------------------------------------------------------- helpers
   Uuid _u(String s) => Uuid.parse(s);
 
-  QualifiedCharacteristic _q(String chr) =>
-      QualifiedCharacteristic(
-        serviceId: _u(BleUuids.service),
-        characteristicId: _u(chr),
-        deviceId: _deviceId!,
-      );
+  QualifiedCharacteristic _q(String chr) => QualifiedCharacteristic(
+    serviceId: _u(BleUuids.service),
+    characteristicId: _u(chr),
+    deviceId: _deviceId!,
+  );
 
   void _setState(BleLinkState s, {String? error}) {
     _state = s;
@@ -186,28 +185,38 @@ class BleGatewayService extends ChangeNotifier {
       status = await _ble.statusStream
           .firstWhere((s) => s != BleStatus.unknown)
           .timeout(
-          const Duration(seconds: 3), onTimeout: () => BleStatus.unknown);
+            const Duration(seconds: 3),
+            onTimeout: () => BleStatus.unknown,
+          );
     }
     switch (status) {
       case BleStatus.ready:
         return;
       case BleStatus.poweredOff:
         throw const BleException(
-            BleFailure.bluetoothOff,
-            'Bluetooth is turned off. Turn it on and try again.');
+          BleFailure.bluetoothOff,
+          'Bluetooth is turned off. Turn it on and try again.',
+        );
       case BleStatus.unauthorized:
         throw const BleException(
-            BleFailure.permissionDenied, 'Bluetooth permission is missing.');
+          BleFailure.permissionDenied,
+          'Bluetooth permission is missing.',
+        );
       case BleStatus.locationServicesDisabled:
-        throw const BleException(BleFailure.scanFailed,
-            'Turn on Location services (required for Bluetooth scanning on this Android version).');
+        throw const BleException(
+          BleFailure.scanFailed,
+          'Turn on Location services (required for Bluetooth scanning on this Android version).',
+        );
       case BleStatus.unsupported:
         throw const BleException(
-            BleFailure.scanFailed,
-            'This device does not support Bluetooth Low Energy.');
+          BleFailure.scanFailed,
+          'This device does not support Bluetooth Low Energy.',
+        );
       default:
         throw const BleException(
-            BleFailure.scanFailed, 'Bluetooth is not ready.');
+          BleFailure.scanFailed,
+          'Bluetooth is not ready.',
+        );
     }
   }
 
@@ -230,28 +239,30 @@ class BleGatewayService extends ChangeNotifier {
       onListen: () {
         sub = _ble
             .scanForDevices(
-          withServices: [_u(BleUuids.service)],
-          scanMode: ScanMode.lowLatency,
-          requireLocationServicesEnabled: false,
-        )
+              withServices: [_u(BleUuids.service)],
+              scanMode: ScanMode.lowLatency,
+              requireLocationServicesEnabled: false,
+            )
             .listen(
               (d) {
-            final name = d.name.isNotEmpty ? d.name : 'Irrigauge gateway';
-            found[d.id] = BleScanResult(d.id, name, d.rssi);
-            if (!ctl.isClosed) {
-              final list = found.values.toList()
-                ..sort((a, b) => b.rssi.compareTo(a.rssi));
-              ctl.add(list);
-            }
-          },
-          onError: (Object e) {
-            if (!ctl.isClosed) {
-              ctl.addError(
-                  BleException(BleFailure.scanFailed, 'Scan failed: $e'));
-            }
-            stop();
-          },
-        );
+                final name = d.name.isNotEmpty ? d.name : 'Irrigauge gateway';
+                found[d.id] = BleScanResult(d.id, name, d.rssi);
+                if (!ctl.isClosed) {
+                  final list =
+                      found.values.toList()
+                        ..sort((a, b) => b.rssi.compareTo(a.rssi));
+                  ctl.add(list);
+                }
+              },
+              onError: (Object e) {
+                if (!ctl.isClosed) {
+                  ctl.addError(
+                    BleException(BleFailure.scanFailed, 'Scan failed: $e'),
+                  );
+                }
+                stop();
+              },
+            );
         timer = Timer(scanDuration, stop);
       },
       onCancel: stop,
@@ -303,35 +314,43 @@ class BleGatewayService extends ChangeNotifier {
         .connectToDevice(id: id, connectionTimeout: connectTimeout)
         .listen(
           (u) {
-        if (gen != _generation) return;
-        if (u.connectionState == DeviceConnectionState.connected) {
-          if (!connected.isCompleted) connected.complete();
-        } else if (u.connectionState == DeviceConnectionState.disconnected) {
-          if (!connected.isCompleted) {
-            connected.completeError(const BleException(
-                BleFailure.timeout, 'Could not connect to the gateway.'));
-          } else {
-            _onLinkLost(gen);
-          }
-        }
-      },
-      onError: (Object e) {
-        if (gen != _generation) return;
-        if (!connected.isCompleted) {
-          connected.completeError(
-              BleException(BleFailure.timeout, 'Connection failed: $e'));
-        } else {
-          _onLinkLost(gen);
-        }
-      },
-    );
+            if (gen != _generation) return;
+            if (u.connectionState == DeviceConnectionState.connected) {
+              if (!connected.isCompleted) connected.complete();
+            } else if (u.connectionState ==
+                DeviceConnectionState.disconnected) {
+              if (!connected.isCompleted) {
+                connected.completeError(
+                  const BleException(
+                    BleFailure.timeout,
+                    'Could not connect to the gateway.',
+                  ),
+                );
+              } else {
+                _onLinkLost(gen);
+              }
+            }
+          },
+          onError: (Object e) {
+            if (gen != _generation) return;
+            if (!connected.isCompleted) {
+              connected.completeError(
+                BleException(BleFailure.timeout, 'Connection failed: $e'),
+              );
+            } else {
+              _onLinkLost(gen);
+            }
+          },
+        );
 
     await connected.future.timeout(
       connectTimeout + const Duration(seconds: 2),
-      onTimeout: () =>
-      throw const BleException(
-          BleFailure.timeout,
-          'Connection timed out. Move closer to the gateway.'),
+      onTimeout:
+          () =>
+              throw const BleException(
+                BleFailure.timeout,
+                'Connection timed out. Move closer to the gateway.',
+              ),
     );
 
     if (Platform.isAndroid) {
@@ -346,41 +365,55 @@ class BleGatewayService extends ChangeNotifier {
     final svc = services.where((s) => s.id == _u(BleUuids.service)).toList();
     if (svc.isEmpty) {
       throw const BleException(
-          BleFailure.notAGateway,
-          'This is not an Irrigauge gateway (service missing).');
+        BleFailure.notAGateway,
+        'This is not an Irrigauge gateway (service missing).',
+      );
     }
     final have = svc.first.characteristics.map((c) => c.id).toSet();
     for (final c in BleUuids.required) {
       if (!have.contains(_u(c))) {
-        throw const BleException(BleFailure.incompatibleProtocol,
-            'Gateway firmware is incompatible (characteristic missing). Update the gateway.');
+        throw const BleException(
+          BleFailure.incompatibleProtocol,
+          'Gateway firmware is incompatible (characteristic missing). Update the gateway.',
+        );
       }
     }
   }
 
   Future<GatewayInfo> _verify(String expectedId, int gen) async {
-    final raw = await _ble.readCharacteristic(_q(BleUuids.devInfo)).timeout(
-        readTimeout,
-        onTimeout: () =>
-        throw const BleException(
-            BleFailure.timeout, 'The gateway did not answer.'));
-    if (gen != _generation) throw const BleException(
-        BleFailure.disconnected, 'Cancelled');
+    final raw = await _ble
+        .readCharacteristic(_q(BleUuids.devInfo))
+        .timeout(
+          readTimeout,
+          onTimeout:
+              () =>
+                  throw const BleException(
+                    BleFailure.timeout,
+                    'The gateway did not answer.',
+                  ),
+        );
+    if (gen != _generation)
+      throw const BleException(BleFailure.disconnected, 'Cancelled');
     final GatewayInfo info;
     try {
       info = GatewayInfo.parse(raw);
     } on BleProtocolException catch (e) {
       throw BleException(
-          BleFailure.notAGateway, 'Invalid gateway response: ${e.message}');
+        BleFailure.notAGateway,
+        'Invalid gateway response: ${e.message}',
+      );
     }
     if (info.protocol != BleProto.version) {
-      throw BleException(BleFailure.incompatibleProtocol,
-          'Gateway protocol v${info
-              .protocol} is not supported (app expects v${BleProto.version}).');
+      throw BleException(
+        BleFailure.incompatibleProtocol,
+        'Gateway protocol v${info.protocol} is not supported (app expects v${BleProto.version}).',
+      );
     }
     if (info.id.trim().toLowerCase() != expectedId.trim().toLowerCase()) {
-      throw BleException(BleFailure.wrongGateway,
-          'This gateway reports ID "${info.id}", not "$expectedId".');
+      throw BleException(
+        BleFailure.wrongGateway,
+        'This gateway reports ID "${info.id}", not "$expectedId".',
+      );
     }
     return info;
   }
@@ -389,17 +422,17 @@ class BleGatewayService extends ChangeNotifier {
     Object? lastErr;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await _ble
-            .readCharacteristic(_q(chr))
-            .timeout(pairingTimeout);
+        return await _ble.readCharacteristic(_q(chr)).timeout(pairingTimeout);
       } catch (e) {
         lastErr = e;
         if (gen != _generation) break;
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
-    throw BleException(BleFailure.pairingFailed,
-        'Pairing failed or was cancelled. Enter the gateway passkey when asked. ($lastErr)');
+    throw BleException(
+      BleFailure.pairingFailed,
+      'Pairing failed or was cancelled. Enter the gateway passkey when asked. ($lastErr)',
+    );
   }
 
   Future<void> _pairAndSubscribe(int gen) async {
@@ -453,20 +486,18 @@ class BleGatewayService extends ChangeNotifier {
   }
 
   void _subscribe(String chr, int gen, void Function(List<int>) onData) {
-    final sub = _ble.subscribeToCharacteristic(_q(chr)).listen(
-          (d) {
-        if (gen == _generation) onData(d);
-      },
-      onError: (Object e) => debugPrint('BLE notify error ($chr): $e'),
-    );
+    final sub = _ble.subscribeToCharacteristic(_q(chr)).listen((d) {
+      if (gen == _generation) onData(d);
+    }, onError: (Object e) => debugPrint('BLE notify error ($chr): $e'));
     _notifySubs.add(sub);
   }
 
   Future<void> _refreshSettings() async {
     if (!isReady) return;
     try {
-      final raw = await _ble.readCharacteristic(_q(BleUuids.settings)).timeout(
-          readTimeout);
+      final raw = await _ble
+          .readCharacteristic(_q(BleUuids.settings))
+          .timeout(readTimeout);
       final s = _parse(() => GatewaySettings.parse(raw));
       if (s != null) {
         _latestSettings = s;
@@ -481,8 +512,8 @@ class BleGatewayService extends ChangeNotifier {
   void _startWatchdog() {
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_state ==
-          BleLinkState.ready) notifyListeners(); // re-evaluates gatewayQuiet
+      if (_state == BleLinkState.ready)
+        notifyListeners(); // re-evaluates gatewayQuiet
     });
   }
 
@@ -539,21 +570,32 @@ class BleGatewayService extends ChangeNotifier {
   /// Writes new threshold/duration. Progress (received, accepted, sent to the
   /// pump node, acknowledged, failed) arrives on [resultStream]. A completed
   /// write only means the gateway received the bytes.
-  Future<int> sendSettings(
-      {required int thresholdPct, required int durationS}) async {
+  Future<int> sendSettings({
+    required int thresholdPct,
+    required int durationS,
+  }) async {
     if (!isReady) {
       throw const BleException(
-          BleFailure.disconnected, 'Not connected to the gateway.');
+        BleFailure.disconnected,
+        'Not connected to the gateway.',
+      );
     }
     final id = _nextReqId();
     final bytes = encodeSettingsCommand(
-        requestId: id, thresholdPct: thresholdPct, durationS: durationS);
+      requestId: id,
+      thresholdPct: thresholdPct,
+      durationS: durationS,
+    );
     try {
       await _ble.writeCharacteristicWithResponse(
-          _q(BleUuids.command), value: bytes);
+        _q(BleUuids.command),
+        value: bytes,
+      );
     } catch (e) {
       throw BleException(
-          BleFailure.disconnected, 'Could not send settings: $e');
+        BleFailure.disconnected,
+        'Could not send settings: $e',
+      );
     }
     return id;
   }
@@ -576,11 +618,14 @@ class BleGatewayService extends ChangeNotifier {
   }
 
   /// Reads the records still waiting in the gateway's upload queue (read-only).
-  Future<List<MoistureRecord>> fetchPendingHistory(
-      {int maxRecords = maxHistoryRecords}) async {
+  Future<List<MoistureRecord>> fetchPendingHistory({
+    int maxRecords = maxHistoryRecords,
+  }) async {
     if (!isReady) {
       throw const BleException(
-          BleFailure.disconnected, 'Not connected to the gateway.');
+        BleFailure.disconnected,
+        'Not connected to the gateway.',
+      );
     }
     final out = <GatewayHistoryRecord>[];
     var offset = 0;
@@ -600,7 +645,10 @@ class BleGatewayService extends ChangeNotifier {
         await _ble.writeCharacteristicWithResponse(
           _q(BleUuids.histReq),
           value: encodeHistoryRequest(
-              requestId: id, offset: offset, count: BleProto.maxHistoryRequest),
+            requestId: id,
+            offset: offset,
+            count: BleProto.maxHistoryRequest,
+          ),
         );
         await done.future.timeout(const Duration(seconds: 10));
       } on TimeoutException {
@@ -620,15 +668,17 @@ class BleGatewayService extends ChangeNotifier {
       byStart[r.windowStart] = r;
     }
     return byStart.values
-        .map((r) =>
-        MoistureRecord(
-          id: r.windowStart.toString(),
-          // same id as the Firestore document
-          timestamp: r.windowEnd,
-          averageMoisture: r.averageMoisture.toDouble(),
-          humidity: r.averageHumidity?.toDouble(),
-          pumpActive: r.pumpOn,
-        ))
+        .map(
+          (r) => MoistureRecord(
+            id: r.windowStart.toString(),
+            // same id as the Firestore document
+            timestamp: r.windowEnd,
+            averageMoisture: r.averageMoisture.toDouble(),
+            humidity: r.averageHumidity?.toDouble(),
+            temperature: r.averageTemperature,
+            pumpActive: r.pumpOn,
+          ),
+        )
         .toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   }
