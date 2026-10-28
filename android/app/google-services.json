@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "945365429030",
+    "firebase_url": "https://irriguage-lorawan-default-rtdb.firebaseio.com",
     "project_id": "irriguage-lorawan",
     "storage_bucket": "irriguage-lorawan.firebasestorage.app"
   },
