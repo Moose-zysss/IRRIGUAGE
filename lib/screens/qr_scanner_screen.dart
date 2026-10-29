@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../config/app_messages.dart';
 import '../services/device_qr_payload.dart';
 
 class QrScannerScreen extends StatefulWidget {
@@ -47,7 +48,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     if (capture.barcodes.isNotEmpty &&
         now.difference(_lastErrorAt) > const Duration(seconds: 2)) {
       _lastErrorAt = now;
-      setState(() => _error = 'Not an Irrigauge device QR code');
+      setState(() => _error = AppMessages.notIrrigaugeQr);
       Future.delayed(const Duration(seconds: 3), () {
         if (mounted) setState(() => _error = null);
       });

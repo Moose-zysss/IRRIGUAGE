@@ -323,10 +323,17 @@ class HistoryProvider extends ChangeNotifier {
       _subscribe();
     }
     // Re-evaluate "x minutes ago", staleness and the rolling 24 h window.
-    _ticker = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => notifyListeners(),
-    );
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      // The live query window is fixed when it is created. After a long
+      // uptime, slide it forward so the list does not grow without limit.
+      final since = _streamSince;
+      if (_deviceId.isNotEmpty &&
+          since != null &&
+          DateTime.now().difference(since) > const Duration(hours: 30)) {
+        _subscribe();
+      }
+      notifyListeners();
+    });
   }
 
   final FirebaseFirestore _db;
@@ -391,6 +398,25 @@ class HistoryProvider extends ChangeNotifier {
     _loading = true;
     _error = null;
     _subscribe();
+    notifyListeners();
+  }
+
+  /// Forgets everything (used on sign-out so the next account on this phone
+  /// never sees the previous user's history).
+  void reset() {
+    _sub?.cancel();
+    _sub = null;
+    _deviceId = '';
+    _records = const [];
+    _cloudRecords = const [];
+    _bleRecords = const [];
+    _cache.clear();
+    _inflight.clear();
+    _dataVersion++;
+    _streamSince = null;
+    _loading = false;
+    _fromCache = false;
+    _error = null;
     notifyListeners();
   }
 

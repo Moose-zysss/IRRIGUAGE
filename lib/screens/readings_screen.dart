@@ -11,7 +11,7 @@ const Color _temperatureColor = Color(0xFFD64545);
 
 enum _PumpFilter { all, on, off }
 
-/// Opened from the bell button on the History screen. Lists the saved
+/// Opened from the "Readings" row on the History screen. Lists the saved
 /// 10-minute averages of one day, with day navigation and a pump filter.
 class ReadingsScreen extends StatefulWidget {
   const ReadingsScreen({super.key});
@@ -157,37 +157,10 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
 
               // Filter: show every reading, or only those with the pump on / off
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.filter_list,
-                      size: 18,
-                      color: Colors.white70,
-                    ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'Show:',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          _chip('All', _PumpFilter.all),
-                          _chip('Pump on', _PumpFilter.on),
-                          _chip('Pump off', _PumpFilter.off),
-                        ],
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _buildFilter(),
                 ),
               ),
 
@@ -204,26 +177,95 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     );
   }
 
-  // Selected = solid white with a check mark; unselected = outlined.
-  Widget _chip(String label, _PumpFilter value) {
-    final selected = _filter == value;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: true,
-      checkmarkColor: const Color(0xFF0F3D3D),
-      onSelected: (_) => setState(() => _filter = value),
-      labelStyle: TextStyle(
-        color: selected ? const Color(0xFF0F3D3D) : Colors.white,
-        fontSize: 12.5,
-        fontWeight: FontWeight.w700,
+  static const Color _menuInk = Color(0xFF0F3D3D);
+
+  static const Map<_PumpFilter, String> _filterLabels = {
+    _PumpFilter.all: 'All readings',
+    _PumpFilter.on: 'Pump on',
+    _PumpFilter.off: 'Pump off',
+  };
+
+  /// Drop-down filter. The button and the menu items set their text colours
+  /// explicitly, so nothing depends on the theme: white on the dark pill,
+  /// white on the dark menu.
+  Widget _buildFilter() {
+    return PopupMenuButton<_PumpFilter>(
+      tooltip: 'Filter readings',
+      initialValue: _filter,
+      color: _menuInk,
+      elevation: 6,
+      offset: const Offset(0, 44),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
       ),
-      backgroundColor: Colors.transparent,
-      selectedColor: Colors.white,
-      side: BorderSide(
-        color: selected ? Colors.white : Colors.white.withValues(alpha: 0.4),
+      onSelected: (v) => setState(() => _filter = v),
+      itemBuilder:
+          (_) => [
+            for (final f in _PumpFilter.values)
+              PopupMenuItem<_PumpFilter>(
+                value: f,
+                height: 44,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      child:
+                          f == _filter
+                              ? const Icon(
+                                Icons.check,
+                                size: 18,
+                                color: Colors.greenAccent,
+                              )
+                              : null,
+                    ),
+                    Text(
+                      _filterLabels[f]!,
+                      style: TextStyle(
+                        color: f == _filter ? Colors.greenAccent : Colors.white,
+                        fontSize: 14,
+                        fontWeight:
+                            f == _filter ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.filter_list, size: 18, color: Colors.white),
+            const SizedBox(width: 8),
+            const Text(
+              'Show:',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              _filterLabels[_filter]!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 24, color: Colors.white),
+          ],
+        ),
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
   }
 

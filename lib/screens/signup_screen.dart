@@ -1,16 +1,13 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../config/app_messages.dart';
 import '../services/auth_service.dart';
-import '../utils/error_utils.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/custom_text_field.dart';
-import '../widgets/foreground_card.dart';
-import '../widgets/gradient_background.dart';
-import '../widgets/gradient_button.dart';
 import '../widgets/terms_screen.dart';
 import 'main_navigation_screen.dart';
-import 'phone_auth_screen.dart';
 import 'signin_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -24,12 +21,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+  final _authService = AuthService();
   bool _isLoading = false;
-  bool _isPasswordVisible = false;
-  bool _isConfirmPasswordVisible = false;
   bool _termsAccepted = false;
-  final AuthService _authService = AuthService();
 
   @override
   void dispose() {
@@ -39,404 +33,200 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // 👇 New method: navigates to the full‑screen TermsScreen
-  void _showTermsScreen() {
+  // ------------------------------------------------------------ actions
+
+  void _openTerms() {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const TermsScreen()),
     );
   }
 
-  Future<void> _signUp() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (!_termsAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You must accept the Terms & Conditions')),
-      );
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      final userCredential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
-            email: _emailController.text.trim(),
-            password: _passwordController.text.trim(),
-          );
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .set({
-            'email': _emailController.text.trim(),
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-      if (mounted) await _showSuccessDialogAndNavigate();
-    } on FirebaseAuthException catch (e) {
-      String message = 'Sign up failed';
-      if (e.code == 'email-already-in-use') message = 'Email already exists';
-      if (e.code == 'weak-password') message = 'Password too weak';
-      if (mounted) showErrorDialog(context, message);
-    } catch (e) {
-      if (mounted) showErrorDialog(context, 'Unexpected error occurred');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _signInWithGoogle() async {
-    if (!_termsAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You must accept the Terms & Conditions')),
-      );
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      final user = await _authService.signInWithGoogle();
-      if (user != null && mounted) await _showSuccessDialogAndNavigate();
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _showSuccessDialogAndNavigate() async {
-    await showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Success'),
-            content: const Text('Account created successfully'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  'OK',
-                  style: TextStyle(color: Color(0xFF2E9E9E)),
-                ),
-              ),
-            ],
-          ),
+  void _openSignIn() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const SignInScreen()),
     );
-    if (mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder:
-              (_) => MainNavigationScreen(
-                user: FirebaseAuth.instance.currentUser!,
-              ),
-        ),
-        (route) => false,
-      );
+  }
+
+  /// Both sign-up methods need the terms accepted first.
+  bool _requireTerms() {
+    if (_termsAccepted) return true;
+    AppNotice.warning('Accept the Terms & Conditions to continue.');
+    return false;
+  }
+
+  /// Runs [action] with the loading state on. Shows [fallbackError] for
+  /// anything that is not an [AuthFailure]; ignores taps while busy.
+  Future<void> _run(
+    Future<void> Function() action, {
+    required String fallbackError,
+  }) async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await action();
+    } on AuthFailure catch (e) {
+      if (mounted) AppNotice.error(e.message);
+    } catch (_) {
+      if (mounted) AppNotice.error(fallbackError);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  Future<void> _signUpWithEmail() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (!looksLikeEmail(email)) {
+      AppNotice.error('Enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      AppNotice.error('Password must be at least 6 characters.');
+      return;
+    }
+    if (password != _confirmController.text.trim()) {
+      AppNotice.error('Passwords do not match.');
+      return;
+    }
+    if (!_requireTerms()) return;
+
+    await _run(() async {
+      // Creates the account AND users/{uid}; a Firestore hiccup is logged,
+      // it no longer turns a successful sign-up into an error.
+      await _authService.signUpWithEmail(email, password);
+      _goToApp();
+    }, fallbackError: AppMessages.generic);
+  }
+
+  Future<void> _signUpWithGoogle() async {
+    if (!_requireTerms()) return;
+
+    await _run(() async {
+      final user = await _authService.signInWithGoogle();
+      // null = the user cancelled: nothing to report.
+      if (user != null) _goToApp();
+    }, fallbackError: 'Google sign-in failed. Try again.');
+  }
+
+  void _goToApp() {
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                MainNavigationScreen(user: FirebaseAuth.instance.currentUser!),
+      ),
+      (route) => false,
+    );
+    AppNotice.success('Account created');
+  }
+
+  // -------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GradientBackground(
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder:
-                (context, constraints) => SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Image.asset(
-                            'assets/logo.png',
-                            width: 120,
-                            height: 120,
-                            fit: BoxFit.contain,
-                          ),
-                          const Text(
-                            'Irrigauge',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 30),
-                          ForegroundCard(
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text(
-                                    'Create Account',
-                                    style: TextStyle(
-                                      fontSize: 32,
-                                      color: Colors.teal,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Sign up to get started',
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
+    return AuthScaffold(
+      title: 'Create Account',
+      subtitle: 'Sign up to get started',
+      children: [
+        CustomTextField(
+          hint: 'Email',
+          icon: Icons.email,
+          controller: _emailController,
+        ),
+        PasswordField(controller: _passwordController),
+        PasswordField(
+          controller: _confirmController,
+          hint: 'Confirm Password',
+          icon: Icons.lock_outline,
+        ),
+        const SizedBox(height: 8),
+        _TermsCheckbox(
+          accepted: _termsAccepted,
+          onChanged: (value) => setState(() => _termsAccepted = value),
+          onOpenTerms: _openTerms,
+        ),
+        const SizedBox(height: 20),
+        AuthSubmitButton(
+          label: 'SIGN UP',
+          loading: _isLoading,
+          onPressed: _signUpWithEmail,
+        ),
+        const SizedBox(height: 16),
+        const AuthOrDivider(),
+        const SizedBox(height: 16),
+        GoogleSignInButton(onPressed: _isLoading ? null : _signUpWithGoogle),
+        const SizedBox(height: 12),
+        AuthSwitchRow(
+          prompt: 'Already have an account? ',
+          action: 'Sign In',
+          onPressed: _openSignIn,
+        ),
+      ],
+    );
+  }
+}
 
-                                  // Email & Password fields
-                                  CustomTextField(
-                                    hint: 'Email',
-                                    icon: Icons.email,
-                                    controller: _emailController,
-                                  ),
-                                  CustomTextField(
-                                    hint: 'Password',
-                                    icon: Icons.lock,
-                                    obscure: !_isPasswordVisible,
-                                    controller: _passwordController,
-                                    suffixIcon: IconButton(
-                                      icon: Icon(
-                                        _isPasswordVisible
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
-                                        size: 20,
-                                      ),
-                                      onPressed:
-                                          () => setState(
-                                            () =>
-                                                _isPasswordVisible =
-                                                    !_isPasswordVisible,
-                                          ),
-                                    ),
-                                  ),
-                                  CustomTextField(
-                                    hint: 'Confirm Password',
-                                    icon: Icons.lock_outline,
-                                    obscure: !_isConfirmPasswordVisible,
-                                    controller: _confirmController,
-                                    suffixIcon: IconButton(
-                                      icon: Icon(
-                                        _isConfirmPasswordVisible
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
-                                        size: 20,
-                                      ),
-                                      onPressed:
-                                          () => setState(
-                                            () =>
-                                                _isConfirmPasswordVisible =
-                                                    !_isConfirmPasswordVisible,
-                                          ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
+/// "I agree to the Terms & Conditions" row. Tapping the sentence toggles the
+/// checkbox; tapping the underlined link opens the full terms screen.
+class _TermsCheckbox extends StatelessWidget {
+  const _TermsCheckbox({
+    required this.accepted,
+    required this.onChanged,
+    required this.onOpenTerms,
+  });
 
-                                  // Terms row – now navigates to TermsScreen
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Transform.scale(
-                                        scale: 0.9,
-                                        child: Checkbox(
-                                          value: _termsAccepted,
-                                          onChanged:
-                                              (value) => setState(
-                                                () =>
-                                                    _termsAccepted =
-                                                        value ?? false,
-                                              ),
-                                          activeColor: const Color(0xFF2E9E9E),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: GestureDetector(
-                                          onTap:
-                                              () => setState(
-                                                () =>
-                                                    _termsAccepted =
-                                                        !_termsAccepted,
-                                              ),
-                                          child: RichText(
-                                            text: TextSpan(
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.black87,
-                                              ),
-                                              children: [
-                                                const TextSpan(
-                                                  text: 'I agree to the ',
-                                                ),
-                                                WidgetSpan(
-                                                  child: GestureDetector(
-                                                    onTap: _showTermsScreen,
-                                                    // 👈 navigates to full screen
-                                                    child: const Text(
-                                                      'Terms & Conditions',
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: Color(
-                                                          0xFF2E9E9E,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        decoration:
-                                                            TextDecoration
-                                                                .underline,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            softWrap: true,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 20),
+  final bool accepted;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onOpenTerms;
 
-                                  // Sign Up button
-                                  Center(
-                                    child: SizedBox(
-                                      width: 260,
-                                      child: GradientButton(
-                                        text:
-                                            _isLoading
-                                                ? 'Loading...'
-                                                : 'SIGN UP',
-                                        onPressed: _signUp,
-                                        isLoading: _isLoading,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
+  static const Color _teal = Color(0xFF2E9E9E);
 
-                                  // OR divider
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Divider(
-                                          color: Colors.grey.shade300,
-                                          thickness: 1,
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: Text(
-                                          'OR',
-                                          style: TextStyle(
-                                            color: Colors.grey.shade500,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Divider(
-                                          color: Colors.grey.shade300,
-                                          thickness: 1,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-
-                                  // Google + Phone sign‑in
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      IconButton(
-                                        onPressed: _signInWithGoogle,
-                                        icon: Image.asset(
-                                          'assets/google_logo.png',
-                                          width: 32,
-                                          height: 32,
-                                          errorBuilder:
-                                              (_, __, ___) => const Icon(
-                                                Icons.g_mobiledata,
-                                                size: 32,
-                                                color: Color(0xFF2E9E9E),
-                                              ),
-                                        ),
-                                        tooltip: 'Sign in with Google',
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        height: 30,
-                                        width: 1,
-                                        color: Colors.grey.shade400,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      IconButton(
-                                        onPressed: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder:
-                                                  (_) =>
-                                                      const PhoneAuthScreen(),
-                                            ),
-                                          );
-                                        },
-                                        icon: const Icon(
-                                          Icons.phone_android,
-                                          size: 32,
-                                          color: Color(0xFF2E9E9E),
-                                        ),
-                                        tooltip: 'Sign in with Phone',
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-
-                                  // Already have an account
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Text(
-                                        "Already have an account? ",
-                                        style: TextStyle(fontSize: 13),
-                                      ),
-                                      TextButton(
-                                        onPressed: () {
-                                          Navigator.pushReplacement(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder:
-                                                  (_) => const SignInScreen(),
-                                            ),
-                                          );
-                                        },
-                                        child: const Text(
-                                          'Sign In',
-                                          style: TextStyle(fontSize: 13),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Transform.scale(
+          scale: 0.9,
+          child: Checkbox(
+            value: accepted,
+            onChanged: (value) => onChanged(value ?? false),
+            activeColor: _teal,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => onChanged(!accepted),
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(fontSize: 12, color: Colors.black87),
+                children: [
+                  const TextSpan(text: 'I agree to the '),
+                  WidgetSpan(
+                    child: GestureDetector(
+                      onTap: onOpenTerms,
+                      child: const Text(
+                        'Terms & Conditions',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _teal,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_messages.dart';
 import '../providers/history_provider.dart';
+import '../providers/threshold_provider.dart';
 import '../widgets/app_header.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/history_style.dart';
 import '../widgets/period_loader.dart';
@@ -239,7 +242,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     'Temp',
                     latest.temperature == null
                         ? '—'
-                        : '${latest.temperature!.round()}°C',
+                        : _formatTemp(latest.temperature!),
                     _temperatureColor,
                   ),
                 ],
@@ -252,33 +255,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
             '${latest.pumpActive ? ' Pump was on.' : ''}',
             style: HistoryStyle.caption,
           ),
-          if (p.isStale)
-            Container(
-              margin: const EdgeInsets.only(top: 10),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.sensors_off, color: Colors.orange, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'No new data for ${HistoryStyle.duration(age)}. Check the gateway and sensor node.',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                ],
+          // Offline explains missing data better than "check the gateway".
+          if (p.isStale && !p.fromCache)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: AppBanner(
+                kind: NoticeKind.warning,
+                icon: Icons.sensors_off,
+                message: AppMessages.historyStale(HistoryStyle.duration(age)),
               ),
             ),
           if (p.fromCache)
             const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Offline. Showing saved data.',
-                style: HistoryStyle.note,
+              padding: EdgeInsets.only(top: 10),
+              child: AppBanner(
+                kind: NoticeKind.info,
+                icon: Icons.cloud_off_rounded,
+                message: AppMessages.offlineSavedData,
               ),
             ),
         ],
@@ -702,6 +695,10 @@ class _ChartPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The user's own irrigation threshold, drawn as a reference line.
+    final threshold = context.select<ThresholdProvider, double>(
+      (p) => p.irrigationThreshold,
+    );
     return PeriodLoader(
       period: period,
       builder: (ctx, st) {
@@ -749,8 +746,8 @@ class _ChartPage extends StatelessWidget {
         }
         return Semantics(
           label:
-              'Soil moisture and humidity chart for ${period.title}, ${period.subtitle}',
-          child: _buildChart(buckets),
+              'Soil moisture, humidity and temperature chart for ${period.title}, ${period.subtitle}',
+          child: _buildChart(buckets, threshold),
         );
       },
     );
@@ -758,7 +755,7 @@ class _ChartPage extends StatelessWidget {
 
   /// X axis = minutes since the start of the period, so every day, week and
   /// month starts at the left edge and runs to the right.
-  Widget _buildChart(List<ChartBucket> buckets) {
+  Widget _buildChart(List<ChartBucket> buckets, double threshold) {
     final now = DateTime.now();
     final maxX = period.spanMinutes;
     final gapMin = period.joinGap.inMinutes.toDouble();
@@ -919,6 +916,25 @@ class _ChartPage extends StatelessWidget {
           verticalRangeAnnotations: bands,
         ),
         extraLinesData: ExtraLinesData(
+          horizontalLines: [
+            HorizontalLine(
+              y: threshold,
+              color: Colors.orangeAccent.withValues(alpha: 0.9),
+              strokeWidth: 1.2,
+              dashArray: [6, 4],
+              label: HorizontalLineLabel(
+                show: true,
+                alignment: Alignment.topRight,
+                padding: const EdgeInsets.only(right: 4, bottom: 2),
+                style: const TextStyle(
+                  color: Colors.orangeAccent,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                ),
+                labelResolver: (_) => 'Threshold ${threshold.round()}%',
+              ),
+            ),
+          ],
           verticalLines: [
             if (period.isCurrent)
               VerticalLine(

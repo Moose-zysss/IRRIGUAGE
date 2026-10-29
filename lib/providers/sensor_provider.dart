@@ -47,6 +47,9 @@ class SensorProvider extends ChangeNotifier {
 
   bool get hasEverConnected => _hasEverConnected;
 
+  /// Waiting for the first data from the current source.
+  bool get isLoading => _awaitingFirstData;
+
   DateTime lastUpdated = DateTime.now();
 
   // ============================================================
@@ -80,28 +83,21 @@ class SensorProvider extends ChangeNotifier {
   /// Drives the "Device disconnected" status bar.
   bool remoteNoData = false;
 
+  /// True from the moment a data source is chosen until it delivers its first
+  /// answer: a server reading, "no data" or "offline" (remote), or the first
+  /// live snapshot (Bluetooth, which is also true again while the link is
+  /// being re-established). Drives the dashboard's skeleton loading. Never
+  /// true while no device is connected.
+  bool _awaitingFirstData = false;
+
   /// Firestore must stay on its cache this long before we call it "offline",
   /// so the brief cache-first snapshot at start-up does not flash the banner.
   static const Duration _offlineGrace = Duration(seconds: 3);
 
-  /// Text for the dashboard banner, null when data is live.
-  String? get staleNotice {
-    if (dataSource == 'remote' && isOffline) {
-      return 'No internet connection - no data available';
-    }
-    if (dataSource != 'bluetooth') return null;
-    final ble = BleGatewayService();
-    if (!ble.isReady) {
-      return ble.state == BleLinkState.reconnecting
-          ? 'Bluetooth link lost - reconnecting...'
-          : 'Bluetooth disconnected';
-    }
-    if (ble.gatewayQuiet) return 'Gateway is not responding';
-    if (isStale) return 'Sensors are not reporting - showing last known values';
-    return null;
-  }
-
   bool _bleListening = false;
+
+  /// Device the Firestore listener is currently attached to (remote source).
+  String? _remoteDeviceId;
   StreamSubscription<LiveSnapshot>? _bleLiveSub;
   StreamSubscription<List<MoistureRecord>>? _bleHistorySub;
   Timer? _bleFreshTimer;
@@ -173,9 +169,15 @@ class SensorProvider extends ChangeNotifier {
         _stopFirestoreListener();
         _startBleSource(deviceId);
       } else {
+        // ConnectionService notifies for unrelated reasons too. Without this
+        // guard every notification reset the sensors to "--" and re-subscribed.
+        if (_remoteDeviceId == deviceId && _firestoreSubscription != null) {
+          return;
+        }
         _stopBleSource(disconnectLink: true);
         _enterRemoteSource();
         _startFirestoreListener(deviceId);
+        _remoteDeviceId = deviceId; // after start: stop() clears it
       }
     } else {
       // _stopFirestoreListener() clears isConnected and the pump flags, so
@@ -184,6 +186,7 @@ class SensorProvider extends ChangeNotifier {
       _stopFirestoreListener();
       // Not connected to a gateway or a remote device: no data to show.
       dataSource = 'none';
+      _awaitingFirstData = false;
       _markAllUnavailable(stale: false);
       notifyListeners();
     }
@@ -239,6 +242,12 @@ class SensorProvider extends ChangeNotifier {
               return;
             }
 
+            // A cached answer does not end loading: it can arrive within
+            // milliseconds and may be stale. Only the server's answer does
+            // (or the offline / no-data paths, which clear the flag).
+            final endsLoading =
+                _awaitingFirstData && !snapshot.metadata.isFromCache;
+            if (endsLoading) _awaitingFirstData = false;
             _updateFromSnapshot(data);
 
             // The server answered; is there anything usable in the document?
@@ -251,6 +260,10 @@ class SensorProvider extends ChangeNotifier {
               _hasEverConnected = true;
               notifyListeners();
             } else if (noDataChanged) {
+              notifyListeners();
+            } else if (endsLoading) {
+              // Same data as the cached copy: still tell the dashboard that
+              // loading is over.
               notifyListeners();
             }
           },
@@ -272,6 +285,7 @@ class SensorProvider extends ChangeNotifier {
   void _stopFirestoreListener() {
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
+    _remoteDeviceId = null;
     _offlineTimer?.cancel();
     _offlineTimer = null;
     isOffline = false;
@@ -307,6 +321,7 @@ class SensorProvider extends ChangeNotifier {
     isConnected = false;
     // Offline is its own status; "no data" means the server was reachable.
     remoteNoData = !isOffline;
+    _awaitingFirstData = false;
     notifyListeners();
   }
 
@@ -552,6 +567,7 @@ class SensorProvider extends ChangeNotifier {
     temperatureValid = false;
     isStale = false;
     remoteNoData = false;
+    _awaitingFirstData = true;
   }
 
   bool get _hasAnyValidReading =>
@@ -590,11 +606,13 @@ class SensorProvider extends ChangeNotifier {
     if (verified == null || verified.toLowerCase() != deviceId.toLowerCase()) {
       debugPrint('BLE source rejected: link is not verified for $deviceId');
       isConnected = false;
+      _awaitingFirstData = false;
       notifyListeners();
       return;
     }
 
     _bleListening = true;
+    _awaitingFirstData = true;
     Future.microtask(() => historyProvider.setDevice(deviceId));
 
     ble.addListener(_onBleStateChanged);
@@ -638,6 +656,24 @@ class SensorProvider extends ChangeNotifier {
 
     if (isConnected != ble.isReady) {
       isConnected = ble.isReady;
+      changed = true;
+    }
+    // Skeleton loading for the Bluetooth source:
+    //  - while the link is being (re)established there is nothing to show yet;
+    //  - once the link is ready and a live snapshot exists, loading is over;
+    //  - if the link is down for good (failed / idle), show "--" instead.
+    final linking =
+        ble.state == BleLinkState.reconnecting ||
+        ble.state == BleLinkState.connecting ||
+        ble.state == BleLinkState.verifying ||
+        ble.state == BleLinkState.pairing;
+    if (linking) {
+      if (!_awaitingFirstData) {
+        _awaitingFirstData = true;
+        changed = true;
+      }
+    } else if (_awaitingFirstData && (!ble.isReady || ble.latestLive != null)) {
+      _awaitingFirstData = false;
       changed = true;
     }
     // Link to the gateway is down: show no data instead of old values.
@@ -685,6 +721,7 @@ class SensorProvider extends ChangeNotifier {
       lastUpdated = DateTime.now().subtract(Duration(seconds: age));
     }
 
+    _awaitingFirstData = false;
     isConnected = true;
     _hasEverConnected = true;
     _recomputeBleStale();

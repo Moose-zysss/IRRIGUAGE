@@ -534,22 +534,35 @@ class BleGatewayService extends ChangeNotifier {
       return;
     }
     _setState(BleLinkState.reconnecting, error: 'Bluetooth link lost');
+
+    // Every attempt opens a NEW generation. Always compare against the latest
+    // generation this method created, never against the original [gen]
+    // (that made attempts 2 and 3 exit immediately and left the UI stuck on
+    // "reconnecting").
+    var current = gen;
     for (var attempt = 1; attempt <= maxReconnectAttempts; attempt++) {
-      if (gen != _generation || _userDisconnect) {
+      if (_userDisconnect || current != _generation) {
         _reconnecting = false;
         return;
       }
       await Future<void>.delayed(Duration(seconds: 3 * attempt));
-      if (gen != _generation || _userDisconnect) break;
+      if (_userDisconnect || current != _generation) {
+        _reconnecting = false;
+        return;
+      }
       try {
         await _teardown(keepIdentity: true);
-        final g2 = ++_generation;
-        await _openLink(id, g2);
-        final info = await _verify(expected, g2);
+        if (_userDisconnect) {
+          _reconnecting = false;
+          return;
+        }
+        current = ++_generation;
+        await _openLink(id, current);
+        final info = await _verify(expected, current);
         _info = info;
-        await _pairAndSubscribe(g2);
-        _setState(BleLinkState.ready, error: '');
+        await _pairAndSubscribe(current);
         _lastError = null;
+        _setState(BleLinkState.ready);
         _startWatchdog();
         _scheduleHistory(immediate: true);
         _reconnecting = false;
@@ -558,8 +571,10 @@ class BleGatewayService extends ChangeNotifier {
         debugPrint('BLE reconnect $attempt/$maxReconnectAttempts failed: $e');
       }
     }
+
     _reconnecting = false;
-    if (_userDisconnect) return;
+    // The user disconnected, or a brand-new connection took over: not ours.
+    if (_userDisconnect || current != _generation) return;
     await _teardown();
     _setState(BleLinkState.failed, error: 'Bluetooth connection lost.');
     // The app-level connection is no longer valid.

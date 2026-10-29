@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../services/device_qr_payload.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/gradient_background.dart';
 
 class DeviceQrScreen extends StatefulWidget {
@@ -234,14 +235,7 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                                         ClipboardData(text: payload.encode()),
                                       );
                                       if (!context.mounted) return;
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('QR data copied'),
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
+                                      AppNotice.success('QR data copied');
                                     },
                             icon: const Icon(Icons.copy),
                             label: const Text('Copy QR data'),

@@ -11,11 +11,10 @@ import 'app_ui.dart';
 class LegalInfo {
   LegalInfo._();
 
-  /// TODO: replace with the address people can really write to.
-  static const String contactEmail = 'YOUR_SUPPORT_EMAIL';
+  static const String contactEmail = 'irrigauge@gmail.com';
 
   /// Update whenever either document changes.
-  static const String lastUpdated = 'October 28, 2026';
+  static const String lastUpdated = 'September 05, 2026';
 }
 
 /// A bullet with a bold lead-in, e.g. "Camera. To scan a Device ID QR code."

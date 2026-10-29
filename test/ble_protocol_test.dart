@@ -43,6 +43,16 @@ List<int> _record(int w, int m, int h, int pf) {
   return b.buffer.asUint8List();
 }
 
+List<int> _record9(int w, int m, int h, int pf, int temp) {
+  final b = ByteData(9);
+  b.setUint32(0, w, Endian.little);
+  b.setUint8(4, m);
+  b.setUint8(5, h);
+  b.setUint8(6, pf);
+  b.setInt16(7, temp, Endian.little);
+  return b.buffer.asUint8List();
+}
+
 void main() {
   group('LiveSnapshot', () {
     test('parses a normal snapshot', () {
@@ -316,6 +326,108 @@ void main() {
       final a = HistoryAssembler(5);
       a.add([1, 5, 0, 1, 0, ..._record(1000, 150, 55, 1)]);
       expect(a.records, isEmpty);
+    });
+  });
+
+  group('live: extra cases', () {
+    test('temperature limits', () {
+      expect(LiveSnapshot.parse(_live(temp: -400)).temperature, -40.0);
+      expect(LiveSnapshot.parse(_live(temp: 1250)).temperature, 125.0);
+      expect(LiveSnapshot.parse(_live(temp: 1251)).temperature, isNull);
+      expect(LiveSnapshot.parse(_live(temp: -401)).temperature, isNull);
+    });
+
+    test('each pump flag is read independently', () {
+      final s = LiveSnapshot.parse(_live(pf: 0x04 | (2 << 3)));
+      expect(s.pump1, isFalse);
+      expect(s.pump2, isFalse);
+      expect(s.pump3, isTrue);
+      expect(s.configRevApplied, 2);
+    });
+  });
+
+  group('settings command: limits', () {
+    test('the maximum duration (900 s) is accepted, 1 s too', () {
+      expect(
+        () => encodeSettingsCommand(
+          requestId: 255,
+          thresholdPct: 100,
+          durationS: BleProto.maxDurationS,
+        ),
+        returnsNormally,
+      );
+      expect(
+        () =>
+            encodeSettingsCommand(requestId: 1, thresholdPct: 0, durationS: 1),
+        returnsNormally,
+      );
+    });
+  });
+
+  group('history: record layouts', () {
+    test('9-byte records carry a temperature', () {
+      final a = HistoryAssembler(5);
+      a.add([
+        1, 5, 0, 2, 1, //
+        ..._record9(1000, 40, 55, 1, 253),
+        ..._record9(1600, 42, 50, 0, 0x7FFF),
+      ]);
+      expect(a.records.length, 2);
+      expect(a.records[0].averageTemperature, 25.3);
+      expect(a.records[1].averageTemperature, isNull); // 0x7FFF = no reading
+    });
+
+    test('7-byte (old firmware) records have no temperature', () {
+      final a = HistoryAssembler(5);
+      a.add([1, 5, 0, 1, 0, ..._record(1000, 40, 55, 1)]);
+      expect(a.records.single.averageTemperature, isNull);
+    });
+
+    test('unknown record format is rejected', () {
+      final a = HistoryAssembler(5);
+      expect(
+        () => a.add([1, 5, 0, 1, 2, ..._record9(1000, 40, 55, 1, 253)]),
+        throwsA(isA<BleProtocolException>()),
+      );
+    });
+
+    test('pump flag uses only the three pump bits', () {
+      final a = HistoryAssembler(5);
+      a.add([
+        1, 5, 0, 3, 0, //
+        ..._record(1000, 40, 55, 0x04), // pump 3
+        ..._record(1600, 40, 55, 0x08), // config revision bit, not a pump
+        ..._record(2200, 40, 55, 0x00),
+      ]);
+      expect(a.records.map((r) => r.pumpOn).toList(), [true, false, false]);
+    });
+
+    test('window end is start + 10 minutes', () {
+      final r = GatewayHistoryRecord(
+        windowStart: 1000,
+        averageMoisture: 40,
+        averageHumidity: null,
+        pumpOn: false,
+      );
+      expect(
+        r.windowEnd.isAtSameMomentAs(
+          DateTime.fromMillisecondsSinceEpoch(1600 * 1000, isUtc: true),
+        ),
+        isTrue,
+      );
+    });
+
+    test('malformed summary and too-short pages throw', () {
+      final a = HistoryAssembler(5);
+      expect(
+        () => a.add([1, 5, 0xFF, 0, 1, 7, 0]), // summary must be 9 bytes
+        throwsA(isA<BleProtocolException>()),
+      );
+      expect(() => a.add([1, 5, 0]), throwsA(isA<BleProtocolException>()));
+      expect(
+        () => a.add([2, 5, 0, 0, 0]), // wrong protocol version
+        throwsA(isA<BleProtocolException>()),
+      );
     });
   });
 }

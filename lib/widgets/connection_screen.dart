@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:irriguage/providers/connection_service.dart';
 import 'package:irriguage/services/ble_gateway_service.dart';
 
+import '../config/app_messages.dart';
 import '../screens/qr_scanner_screen.dart';
+import 'app_notice.dart';
 import 'gradient_background.dart';
 
 /// Design tokens shared by this screen. Keep in sync with the rest of the app.
@@ -134,7 +136,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   Future<void> _connectBluetooth(String deviceId) async {
     final bleId = _selectedDevice;
     if (bleId == null) {
-      _showError('Please select a Bluetooth device');
+      _showError('Select a Bluetooth device.');
       return;
     }
 
@@ -215,7 +217,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     final deviceId = _deviceIdController.text.trim();
     if (deviceId.isEmpty) {
-      _showError('Please enter a Device ID');
+      _showError('Enter a Device ID.');
       return;
     }
 
@@ -229,7 +231,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     try {
       if (!await _hasInternet()) {
         if (!mounted) return;
-        _showError('No internet connection. Please check your network.');
+        _showError(AppMessages.noInternetRetry);
         return;
       }
 
@@ -238,12 +240,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
       switch (result) {
         case _DeviceCheck.unreachable:
-          _showError(
-            'Could not reach the server. Check your connection and try again.',
-          );
+          _showError(AppMessages.serverUnreachable);
           return;
         case _DeviceCheck.notFound:
-          _showError('Device not found. Please check the ID and try again.');
+          _showError('Device not found. Check the ID and try again.');
           return;
         case _DeviceCheck.found:
           ConnectionService().connect(deviceId, _connectionMethod);
@@ -276,32 +276,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   // ───────────────────────────── Feedback ─────────────────────────────
 
-  void _showInfo(String msg) => _snack(msg, _T.teal, Icons.check_circle);
+  void _showInfo(String msg) => AppNotice.info(msg);
 
-  void _showError(String msg) =>
-      _snack(msg, const Color(0xFFD64545), Icons.error_outline);
-
-  void _snack(String msg, Color color, IconData icon) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: color,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          content: Row(
-            children: [
-              Icon(icon, color: Colors.white, size: 20),
-              const SizedBox(width: 12),
-              Expanded(child: Text(msg)),
-            ],
-          ),
-        ),
-      );
-  }
+  void _showError(String msg) => AppNotice.error(msg);
 
   void _showSuccessDialog(String deviceId, String detail) {
     showDialog(
@@ -547,7 +524,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             color: _T.ink,
           ),
           decoration: InputDecoration(
-            hintText: 'e.g., IRR-12345',
+            hintText: 'e.g., IRR-02026',
             hintStyle: const TextStyle(
               color: Color(0xFF9AA5AE),
               fontWeight: FontWeight.normal,

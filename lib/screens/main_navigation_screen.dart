@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/app_header.dart';
+import '../widgets/connection_status_overlay.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/shell_scope.dart';
 import 'dashboard_screens.dart';
@@ -92,58 +93,72 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
           ],
         ),
-        bottomNavigationBar: Container(
-          margin: EdgeInsets.zero,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2E9E9E), Color(0xFF1E6A6F), Color(0xFF0B3B3F)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(32),
-              topRight: Radius.circular(32),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 10,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            top: false,
-            bottom: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildNavItem(
-                    icon: Icons.speed_rounded,
-                    label: 'Dashboard',
-                    index: 0,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.adjust_rounded,
-                    label: 'Threshold',
-                    index: 1,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.history,
-                    label: 'History',
-                    index: 2,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.settings,
-                    label: 'Settings',
-                    index: 3,
+        // The connection status strip sits directly ABOVE the nav bar.
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ConnectionStatusBar(),
+            Container(
+              margin: EdgeInsets.zero,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF2E9E9E),
+                    Color(0xFF1E6A6F),
+                    Color(0xFF0B3B3F),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(32),
+                  topRight: Radius.circular(32),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 10,
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
+              child: SafeArea(
+                top: false,
+                bottom: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 20,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildNavItem(
+                        icon: Icons.speed_rounded,
+                        label: 'Dashboard',
+                        index: 0,
+                      ),
+                      _buildNavItem(
+                        icon: Icons.adjust_rounded,
+                        label: 'Threshold',
+                        index: 1,
+                      ),
+                      _buildNavItem(
+                        icon: Icons.history,
+                        label: 'History',
+                        index: 2,
+                      ),
+                      _buildNavItem(
+                        icon: Icons.settings,
+                        label: 'Settings',
+                        index: 3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -1,16 +1,20 @@
 // lib/services/internet_monitor.dart
 //
-// Measures real internet quality (not just "is Wi-Fi on"): a tiny HTTPS
-// request to Google's connectivity-check endpoint, the same one Android
-// itself uses. No extra package needed (dart:io only).
+// Measures real internet quality (not just "is Wi-Fi on") with a tiny HTTPS
+// request. dart:io only, no extra package.
 //
-//   good  - answered quickly
-//   slow  - answered, but took longer than [slowAfter] (or timed out once)
-//   none  - no route / DNS failure / captive portal / repeated time-outs
+//   good  - a server answered quickly
+//   slow  - answered slowly, or not in time (a slow link is NOT "no internet")
+//   none  - every endpoint failed outright (no route / DNS / TLS), or
+//           [_timeoutsBeforeNone] time-outs in a row
+//
+// Any HTTP answer proves the internet is reachable, whatever its status code,
+// so a carrier or router that rewrites one endpoint cannot cause a false
+// "no internet". Endpoints are tried in turn ONLY after a hard failure; a
+// time-out stops at once (the link is slow, trying more would just add delay).
 //
 // Probing only runs while [setActive] is true (remote source + app in the
-// foreground), so it costs no battery or data otherwise. While the link is
-// degraded it re-probes quickly so recovery is noticed within seconds.
+// foreground). While degraded it re-probes quickly so recovery shows fast.
 
 import 'dart:async';
 import 'dart:io';
@@ -24,19 +28,27 @@ class InternetMonitor extends ChangeNotifier {
 
   static final InternetMonitor instance = InternetMonitor._();
 
-  static const String _probeUrl =
-      'https://connectivitycheck.gstatic.com/generate_204';
+  static const List<String> _probeUrls = [
+    'https://connectivitycheck.gstatic.com/generate_204',
+    'https://www.google.com/generate_204',
+    'https://cp.cloudflare.com/generate_204',
+  ];
 
-  /// A reply slower than this counts as a slow connection.
-  static const Duration slowAfter = Duration(milliseconds: 1500);
+  /// An answer slower than this counts as a slow connection. Generous on
+  /// purpose: the first request on mobile data pays for DNS + TLS setup.
+  static const Duration slowAfter = Duration(milliseconds: 3000);
 
-  /// Give up on one probe after this long.
-  static const Duration probeTimeout = Duration(seconds: 4);
+  /// Give up on one request after this long.
+  static const Duration probeTimeout = Duration(seconds: 5);
 
   static const Duration _healthyInterval = Duration(seconds: 10);
-  static const Duration _degradedInterval = Duration(seconds: 2);
+  static const Duration _degradedInterval = Duration(seconds: 3);
+
+  /// Time-outs in a row before a slow link is called "no internet".
+  static const int _timeoutsBeforeNone = 4;
 
   InternetQuality _quality = InternetQuality.unknown;
+
   InternetQuality get quality => _quality;
 
   bool _active = false;
@@ -54,46 +66,63 @@ class InternetMonitor extends ChangeNotifier {
       _probe();
     } else if (_quality != InternetQuality.unknown) {
       _quality = InternetQuality.unknown;
+      _timeouts = 0;
       notifyListeners();
     }
+  }
+
+  /// HttpClient reports a connect time-out as a SocketException, not a
+  /// TimeoutException. That is a slow / weak link, not a missing one.
+  static bool _isTimedOut(SocketException e) =>
+      e.osError?.errorCode == 110 ||
+      e.message.toLowerCase().contains('timed out') ||
+      (e.osError?.message.toLowerCase().contains('timed out') ?? false);
+
+  Future<InternetQuality> _measure() async {
+    for (final url in _probeUrls) {
+      final client = HttpClient()..connectionTimeout = probeTimeout;
+      final watch = Stopwatch()..start();
+      try {
+        final request = await client
+            .getUrl(Uri.parse(url))
+            .timeout(probeTimeout);
+        final response = await request.close().timeout(probeTimeout);
+        await response.drain<void>().timeout(probeTimeout);
+        watch.stop();
+        _timeouts = 0;
+        return watch.elapsed >= slowAfter
+            ? InternetQuality.slow
+            : InternetQuality.good;
+      } on TimeoutException {
+        return _afterTimeout();
+      } on SocketException catch (e) {
+        if (_isTimedOut(e)) return _afterTimeout();
+        // Hard failure on this endpoint (DNS / no route): try the next one.
+      } catch (_) {
+        // TLS / handshake failure on this endpoint: try the next one.
+      } finally {
+        client.close(force: true);
+      }
+    }
+    // Every endpoint failed outright: really offline.
+    _timeouts = 0;
+    return InternetQuality.none;
+  }
+
+  InternetQuality _afterTimeout() {
+    _timeouts++;
+    return _timeouts >= _timeoutsBeforeNone
+        ? InternetQuality.none
+        : InternetQuality.slow;
   }
 
   Future<void> _probe() async {
     if (!_active || _probing) return;
     _probing = true;
-
-    final client = HttpClient()..connectionTimeout = probeTimeout;
-    final watch = Stopwatch()..start();
     InternetQuality result;
-
     try {
-      final request = await client
-          .getUrl(Uri.parse(_probeUrl))
-          .timeout(probeTimeout);
-      final response = await request.close().timeout(probeTimeout);
-      await response.drain<void>().timeout(probeTimeout);
-      watch.stop();
-      _timeouts = 0;
-
-      if (response.statusCode != 204) {
-        // 200 / 30x here means a captive portal: Wi-Fi without internet.
-        result = InternetQuality.none;
-      } else {
-        result =
-            watch.elapsed >= slowAfter
-                ? InternetQuality.slow
-                : InternetQuality.good;
-      }
-    } on TimeoutException {
-      // Reachable but extremely slow once; twice in a row = effectively down.
-      _timeouts++;
-      result = _timeouts >= 2 ? InternetQuality.none : InternetQuality.slow;
-    } catch (_) {
-      // SocketException (no route / DNS), TLS failure, ...
-      _timeouts = 0;
-      result = InternetQuality.none;
+      result = await _measure();
     } finally {
-      client.close(force: true);
       _probing = false;
     }
 

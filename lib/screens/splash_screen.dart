@@ -98,14 +98,14 @@ class _SplashScreenState extends State<SplashScreen>
                       padding: EdgeInsets.all(16 * scale),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           width: 2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
+                            color: Colors.black.withValues(alpha: 0.15),
                             blurRadius: 30,
                             offset: const Offset(0, 10),
                           ),
@@ -139,7 +139,7 @@ class _SplashScreenState extends State<SplashScreen>
                       'Smart Irrigation System',
                       style: TextStyle(
                         fontSize: 16 * scale,
-                        color: Colors.white.withOpacity(0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                         fontFamily: 'Poppins',
                       ),
                     ),
@@ -164,7 +164,7 @@ class _SplashScreenState extends State<SplashScreen>
                         valueColor: const AlwaysStoppedAnimation<Color>(
                           Colors.tealAccent,
                         ),
-                        backgroundColor: Colors.white.withOpacity(0.2),
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
                       ),
                     ),
                   ),
@@ -175,7 +175,7 @@ class _SplashScreenState extends State<SplashScreen>
                     _statusMessage,
                     style: TextStyle(
                       fontSize: 14 * scale,
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha: 0.8),
                       fontFamily: 'Poppins',
                     ),
                     textAlign: TextAlign.center,

@@ -1,7 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/history_provider.dart';
+import '../services/auth_service.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/app_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -90,16 +94,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return '${months[d.month - 1]} ${d.day}, ${d.year}';
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppUi.teal,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
+  void _toast(String message, {bool error = false}) =>
+      error ? AppNotice.error(message) : AppNotice.success(message);
 
   // ------------------------------------------------------------- actions
 
@@ -128,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await _user.sendEmailVerification();
       if (mounted) _toast('Verification email sent to ${_user.email}');
     } catch (e) {
-      if (mounted) _toast(_authMessage(e));
+      if (mounted) _toast(_authMessage(e), error: true);
     } finally {
       if (mounted) setState(() => _sendingVerification = false);
     }
@@ -144,8 +140,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!ok) return;
 
-    await FirebaseAuth.instance.signOut();
+    // Disconnects the device, signs out of Google AND Firebase.
+    await AuthService().signOut();
     if (!mounted) return;
+    context.read<HistoryProvider>().reset(); // drop the old account's history
     // Clear the whole stack so Back can’t return to a signed-in screen.
     Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
   }

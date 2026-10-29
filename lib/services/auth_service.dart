@@ -2,27 +2,54 @@ import 'dart:developer' as developer;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 
-class AuthService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+import '../config/app_messages.dart';
+import '../providers/connection_service.dart';
 
-  // NEW v7 API
+/// Error with a message that is safe to show to the user.
+class AuthFailure implements Exception {
+  static const String badCredentials = 'bad-credentials';
+  static const String other = 'other';
+
+  final String message;
+  final String code;
+
+  const AuthFailure(this.message, {this.code = other});
+
+  @override
+  String toString() => message;
+}
+
+/// Singleton: one Google initialisation, one place that writes `users/{uid}`.
+class AuthService {
+  static final AuthService _instance = AuthService._();
+
+  factory AuthService() => _instance;
+
+  AuthService._();
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
-  AuthService() {
-    _initializeGoogleSignIn();
+  Future<void>? _googleInit;
+
+  /// Initialises Google Sign-In once. authenticate() always waits for it.
+  Future<void> _ensureGoogleInit() {
+    return _googleInit ??= _googleSignIn.initialize().catchError((Object e) {
+      _googleInit = null; // allow a retry next time
+      throw e;
+    });
   }
 
-  Future<void> _initializeGoogleSignIn() async {
-    await _googleSignIn.initialize();
-  }
+  // ------------------------------------------------------------ Google
 
-  // ========== EXISTING GOOGLE SIGN-IN METHODS ==========
-
+  /// Returns null when the user cancels. Throws [AuthFailure] otherwise.
   Future<User?> signInWithGoogle() async {
     try {
-      final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
+      await _ensureGoogleInit();
+      final googleUser = await _googleSignIn.authenticate();
 
       final authorization = await googleUser.authorizationClient
           .authorizeScopes(['email', 'profile']);
@@ -32,154 +59,128 @@ class AuthService {
         accessToken: authorization.accessToken,
       );
 
-      final UserCredential userCredential = await _auth.signInWithCredential(
-        credential,
-      );
-
-      // ✅ Try to update Firestore, but don't let failure break sign-in
-      try {
-        await _updateUserData(userCredential.user!);
-      } catch (firestoreError) {
-        // Log the error, but don't rethrow – user is already signed in.
-        developer.log(
-          'Firestore update failed for user ${userCredential.user!.uid}: $firestoreError',
-          name: 'AuthService',
-        );
-        // Optionally, you could show a non‑blocking snackbar later.
-      }
-
+      final userCredential = await _auth.signInWithCredential(credential);
+      await _safeUpdateUserData(userCredential.user!);
       return userCredential.user;
-    } catch (e) {
-      developer.log('Google Sign-In Error: $e', name: 'AuthService');
-      throw Exception('Google sign-in failed. Please try again later.');
-    }
-  }
-
-  // ========== NEW PHONE AUTHENTICATION METHODS ==========
-
-  /// Send OTP to the given phone number
-  /// Returns the verificationId which is needed to verify the OTP later
-  Future<String?> sendOtp({
-    required String phoneNumber,
-    required Function(PhoneAuthCredential)
-    onAutoRetrieve, // For Android auto-verification
-    required Function(FirebaseAuthException) onError,
-  }) async {
-    String? verificationId;
-
-    await _auth.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      verificationCompleted: (PhoneAuthCredential credential) async {
-        // Android automatically detects OTP - sign in immediately
-        onAutoRetrieve(credential);
-        await signInWithPhoneCredential(credential);
-      },
-      verificationFailed: (FirebaseAuthException e) {
-        onError(e);
-      },
-      codeSent: (String id, int? resendToken) {
-        verificationId = id;
-      },
-      codeAutoRetrievalTimeout: (String id) {
-        // Optional: handle timeout
-      },
-    );
-
-    return verificationId;
-  }
-
-  /// Verify the OTP code and sign in
-  Future<User?> verifyOtpAndSignIn({
-    required String verificationId,
-    required String smsCode,
-  }) async {
-    try {
-      PhoneAuthCredential credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      debugPrint(
+        'Google sign-in failed: code=${e.code} description=${e.description}',
       );
-      return await signInWithPhoneCredential(credential);
+      developer.log('Google Sign-In Error: $e', name: 'AuthService');
+      throw const AuthFailure('Google sign-in failed. Please try again later.');
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Firebase auth error: ${e.code} ${e.message}');
+      throw _fromFirebase(e);
     } catch (e) {
-      developer.log('OTP Verification Error: $e', name: 'AuthService');
-      throw Exception('Invalid OTP. Please try again.');
+      debugPrint('Google sign-in error: $e');
+      developer.log('Google Sign-In Error: $e', name: 'AuthService');
+      throw const AuthFailure('Google sign-in failed. Please try again later.');
     }
   }
 
-  /// Sign in with phone credential and update Firestore
+  // ------------------------------------------------------------- Email
+
+  Future<User> signInWithEmail(String email, String password) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      await _safeUpdateUserData(cred.user!);
+      return cred.user!;
+    } on FirebaseAuthException catch (e) {
+      throw _fromFirebase(e);
+    }
+  }
+
+  Future<User> signUpWithEmail(String email, String password) async {
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      await _safeUpdateUserData(cred.user!);
+      return cred.user!;
+    } on FirebaseAuthException catch (e) {
+      throw _fromFirebase(e);
+    }
+  }
+
+  Future<void> resetPassword(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      developer.log('Password Reset Error: $e', name: 'AuthService');
+      throw _fromFirebase(e);
+    } catch (e) {
+      developer.log('Password Reset Error: $e', name: 'AuthService');
+      throw const AuthFailure(AppMessages.resetFailed);
+    }
+  }
+
+  // ------------------------------------------------------------- Phone
+
+  /// Used by the OTP screen (manual code entry and Android auto-retrieval).
   Future<User?> signInWithPhoneCredential(
     PhoneAuthCredential credential,
   ) async {
     try {
-      UserCredential userCredential = await _auth.signInWithCredential(
-        credential,
-      );
-      // ✅ Try to update Firestore, but don't let failure break sign-in
-      try {
-        await _updateUserData(userCredential.user!);
-      } catch (firestoreError) {
-        developer.log(
-          'Firestore update failed for phone user ${userCredential.user!.uid}: $firestoreError',
-          name: 'AuthService',
-        );
-      }
+      final userCredential = await _auth.signInWithCredential(credential);
+      await _safeUpdateUserData(userCredential.user!);
       return userCredential.user;
+    } on FirebaseAuthException catch (e) {
+      developer.log('Phone Sign-In Error: $e', name: 'AuthService');
+      throw _fromFirebase(e);
     } catch (e) {
       developer.log('Phone Sign-In Error: $e', name: 'AuthService');
-      throw Exception('Phone sign-in failed. Please try again.');
+      throw const AuthFailure('Phone sign-in failed. Please try again.');
     }
   }
 
-  /// Optional: Link phone number to existing user (e.g., after email sign-in)
+  Future<User?> verifyOtpAndSignIn({
+    required String verificationId,
+    required String smsCode,
+  }) {
+    final credential = PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: smsCode,
+    );
+    return signInWithPhoneCredential(credential);
+  }
+
   Future<void> linkPhoneToCurrentUser({
     required String verificationId,
     required String smsCode,
   }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw const AuthFailure('No user is signed in.');
+    }
     try {
-      User? currentUser = _auth.currentUser;
-      if (currentUser == null) throw Exception('No user logged in');
-
-      PhoneAuthCredential credential = PhoneAuthProvider.credential(
+      final credential = PhoneAuthProvider.credential(
         verificationId: verificationId,
         smsCode: smsCode,
       );
       await currentUser.linkWithCredential(credential);
-    } catch (e) {
+    } on FirebaseAuthException catch (e) {
       developer.log('Link Phone Error: $e', name: 'AuthService');
-      throw Exception('Failed to link phone number.');
+      throw _fromFirebase(e);
     }
   }
 
-  // ========== EXISTING HELPER METHODS (UPDATED) ==========
+  // -------------------------------------------------------- Session
 
-  /// Updated to handle phone-only users (who might not have email/name)
-  Future<void> _updateUserData(User user) async {
-    final userRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid);
-
-    final userDoc = await userRef.get();
-
-    if (!userDoc.exists) {
-      // Handle phone-only users gracefully
-      Map<String, dynamic> userData = {
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastSignIn': FieldValue.serverTimestamp(),
-      };
-
-      // Only add these fields if they exist (phone auth might not have them)
-      if (user.email != null) userData['email'] = user.email;
-      if (user.displayName != null) userData['name'] = user.displayName;
-      if (user.photoURL != null) userData['photoUrl'] = user.photoURL;
-      if (user.phoneNumber != null) userData['phoneNumber'] = user.phoneNumber;
-
-      await userRef.set(userData);
-    } else {
-      await userRef.update({'lastSignIn': FieldValue.serverTimestamp()});
-    }
-  }
-
+  /// Signs out of Google and Firebase and drops the paired device, so the
+  /// next account on this phone never inherits it.
   Future<void> signOut() async {
-    await _googleSignIn.signOut();
+    ConnectionService().disconnect(byUser: true);
+    try {
+      await _ensureGoogleInit();
+      await _googleSignIn.signOut();
+    } catch (e) {
+      developer.log('Google sign-out failed: $e', name: 'AuthService');
+    }
     await _auth.signOut();
   }
 
@@ -187,15 +188,80 @@ class AuthService {
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  // ========== NEW PASSWORD RESET METHOD ==========
+  // ----------------------------------------------------------- Helpers
 
-  /// Send password reset email to the given email address
-  Future<void> resetPassword(String email) async {
+  /// Creates / updates `users/{uid}` for EVERY sign-in method. A Firestore
+  /// problem is logged but never blocks the sign-in.
+  Future<void> _safeUpdateUserData(User user) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      final userRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid);
+      final doc = await userRef.get();
+
+      if (!doc.exists) {
+        final data = <String, dynamic>{
+          'createdAt': FieldValue.serverTimestamp(),
+          'lastSignIn': FieldValue.serverTimestamp(),
+        };
+        if (user.email != null) data['email'] = user.email;
+        if (user.displayName != null) data['name'] = user.displayName;
+        if (user.photoURL != null) data['photoUrl'] = user.photoURL;
+        if (user.phoneNumber != null) data['phoneNumber'] = user.phoneNumber;
+        await userRef.set(data);
+      } else {
+        await userRef.update({'lastSignIn': FieldValue.serverTimestamp()});
+      }
     } catch (e) {
-      developer.log('Password Reset Error: $e', name: 'AuthService');
-      throw Exception('Failed to send reset email. Please try again.');
+      developer.log(
+        'Firestore update failed for user ${user.uid}: $e',
+        name: 'AuthService',
+      );
+    }
+  }
+
+  /// Safe, user-facing message for a Firebase error (phone screen etc.).
+  AuthFailure describe(FirebaseAuthException e) => _fromFirebase(e);
+
+  AuthFailure _fromFirebase(FirebaseAuthException e) {
+    debugPrint('Firebase auth error: ${e.code} ${e.message}');
+    switch (e.code) {
+      // With email-enumeration protection Firebase reports all three the same.
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+        return const AuthFailure(
+          'Incorrect email or password.',
+          code: AuthFailure.badCredentials,
+        );
+      case 'email-already-in-use':
+        return const AuthFailure('That email already has an account.');
+      case 'weak-password':
+        return const AuthFailure(
+          'Password too weak. Use at least 6 characters.',
+        );
+      case 'invalid-email':
+        return const AuthFailure('That email address isn’t valid.');
+      case 'user-disabled':
+        return const AuthFailure('This account has been disabled.');
+      case 'too-many-requests':
+        return const AuthFailure(
+          'Too many attempts. Wait a few minutes and try again.',
+        );
+      case 'network-request-failed':
+        return const AuthFailure(AppMessages.noInternetRetry);
+      case 'invalid-phone-number':
+        return const AuthFailure('That phone number isn’t valid.');
+      case 'invalid-verification-code':
+      case 'invalid-verification-id':
+        return const AuthFailure('Invalid or expired code. Please try again.');
+      case 'requires-recent-login':
+        return const AuthFailure(
+          'For security, sign out and sign back in, then try again.',
+        );
+      default:
+        return AuthFailure('Something went wrong (${e.code}). Try again.');
     }
   }
 }

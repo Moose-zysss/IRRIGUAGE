@@ -13,6 +13,12 @@ class ConnectionService extends ChangeNotifier {
   String _connectedDeviceId = '';
   String _connectionMethod = '';
 
+  /// True when the last disconnect was the user's own action (Disconnect
+  /// button, sign-out). Used to avoid showing a "connection lost" warning.
+  bool _userDisconnected = false;
+
+  bool get userDisconnected => _userDisconnected;
+
   bool get isConnected => _isConnected;
 
   bool get isBluetooth => _connectionMethod == 'bluetooth';
@@ -56,11 +62,15 @@ class ConnectionService extends ChangeNotifier {
     _isConnected = true;
     _connectedDeviceId = deviceId;
     _connectionMethod = method;
+    _userDisconnected = false;
     _saveToPrefs();
     notifyListeners();
   }
 
-  void disconnect() {
+  /// [byUser] = true for deliberate disconnects. Unexpected losses (for
+  /// example the Bluetooth link failing) keep the default false.
+  void disconnect({bool byUser = false}) {
+    _userDisconnected = byUser;
     _isConnected = false;
     _connectedDeviceId = '';
     _connectionMethod = '';

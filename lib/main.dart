@@ -6,6 +6,7 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'config/app_info.dart';
 import 'providers/connection_service.dart';
 import 'providers/history_provider.dart';
 import 'providers/sensor_provider.dart';
@@ -15,12 +16,9 @@ import 'screens/history_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/threshold_screen.dart';
 import 'services/notification_service.dart';
-import 'widgets/connection_aware.dart';
+import 'widgets/app_notice.dart';
 import 'widgets/connection_screen.dart';
-
-// 👇 Global key for ScaffoldMessenger (must be defined before use)
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
+import 'widgets/connection_status_overlay.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,20 +71,21 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        // 👈 attach the global key
+        scaffoldMessengerKey: appMessengerKey,
+        navigatorKey: appNavigatorKey,
+        // One app-wide status bar for no internet / slow internet / device lost.
+        builder:
+            (context, child) => ConnectionStatusOverlay(
+              child: child ?? const SizedBox.shrink(),
+            ),
         debugShowCheckedModeBanner: false,
-        title: 'Irriguage',
+        title: AppInfo.appName,
         theme: ThemeData(
           fontFamily: 'Poppins',
           scaffoldBackgroundColor: Colors.transparent,
           primarySwatch: Colors.teal,
         ),
-        // 👇 Wrap the home with ConnectionAwareWidget, passing the key
-        home: ConnectionAwareWidget(
-          scaffoldMessengerKey: scaffoldMessengerKey,
-          child: const SplashScreen(),
-        ),
+        home: const SplashScreen(),
         routes: {
           '/home': (context) {
             final user = FirebaseAuth.instance.currentUser;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,7 +41,7 @@ class NotificationService {
       final bool? granted =
           await androidPlugin.requestNotificationsPermission();
       if (granted == false) {
-        print("Notification permission denied by user");
+        debugPrint('Notification permission denied by user');
       }
     }
   }

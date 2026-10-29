@@ -77,7 +77,7 @@ class AmbientCard extends StatelessWidget {
               Expanded(
                 child: _Metric(
                   label: 'Humidity',
-                  icon: Icons.water_drop_outlined,
+                  icon: Icons.air,
                   value: hum,
                   valid: humidityValid,
                   unit: '%RH',

@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:irriguage/main.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:irriguage/screens/splash_screen.dart';
 
 void main() {
-  // Set up mock SharedPreferences before each test
-  setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-  });
-
-  testWidgets('App starts and shows splash screen', (
+  // The old test pumped the whole MyApp. That needs Firebase (HistoryProvider
+  // -> FirebaseFirestore.instance, SplashScreen -> FirebaseAuth) and looked
+  // for text / widgets the splash screen doesn't have, so it could not pass.
+  // This one tests the splash screen on its own.
+  testWidgets('Splash screen shows branding and a progress bar', (
     WidgetTester tester,
   ) async {
-    // Create a mock SharedPreferences instance
-    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
+    await tester.pump(const Duration(milliseconds: 100));
 
-    // Build the app with the required prefs parameter
-    await tester.pumpWidget(MyApp(prefs: prefs));
+    expect(find.text('Irrigauge'), findsOneWidget);
+    expect(find.text('Smart Irrigation System'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
-    // Verify that the splash screen is displayed
-    expect(find.text('Irriguage'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // Unmount before the 2.5 s animation ends, so the navigation step that
+    // needs Firebase never runs.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

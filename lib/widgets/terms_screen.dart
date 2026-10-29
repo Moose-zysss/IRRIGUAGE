@@ -1,129 +1,208 @@
+// lib/widgets/terms_screen.dart
+
 import 'package:flutter/material.dart';
 
-import '../widgets/foreground_card.dart';
-import '../widgets/gradient_background.dart';
+import 'legal_document_screen.dart';
+import 'privacy_screen.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GradientBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              const SizedBox(height: 40), // 👈 increased from 20 to 40
-              // Centered title
-              const Center(
-                child: Text(
-                  'Terms & Conditions',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Scrollable content inside a white card
-              Expanded(
-                child: ForegroundCard(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 16),
-                        const Text(
-                          'The purpose of this system is to provide an intelligent and automated irrigation monitoring solution for agricultural and gardening applications through the use of sensor technology, LoRaWAN communication, cloud database storage, and mobile application access. By using and interacting with this system, all users agree to the following terms and conditions.\n\n'
-                          'The system is designed to monitor soil moisture, temperature, and humidity conditions in real time and automatically activate irrigation when necessary. It aims to improve water efficiency, reduce manual labor, and support sustainable farming practices. Although the system is developed for accuracy and reliability, it should be considered as a support tool and not as an absolute guarantee of crop growth or soil productivity.\n\n'
-                          'Only authorized users are permitted to access the system. Access credentials must be kept secure to maintain system integrity. Unauthorized access, duplication, or misuse of system resources is strictly prohibited.\n\n'
-                          'The privacy and security of system data are important. All collected sensor readings, irrigation logs, and user account information will be stored securely in the database and handled in accordance with applicable data protection standards. Data gathered by the system shall be used solely for irrigation monitoring, reporting, and system improvement purposes.\n\n'
-                          'Users are expected to operate the system responsibly. Misuse such as entering false information, attempting unauthorized modifications, disrupting communication links, or damaging hardware components is strictly prohibited. Any violation may result in suspension or permanent revocation of system access.\n\n'
-                          'Since technology continuously evolves, the system may require updates, maintenance, and hardware servicing from time to time. The developers are not liable for interruptions caused by internet outages, LoRaWAN signal interference, power failures, environmental damage, or unforeseen technical issues beyond their control.\n\n'
-                          'This project, including its software, hardware design, and documentation, remains the intellectual property of its developers. Users are not allowed to reproduce, modify, distribute, or replicate any portion of the system without proper authorization.\n\n'
-                          'These terms and conditions may be revised when necessary. Significant changes will be communicated through system notifications or official contact channels. Continued use of the system signifies acceptance of the updated terms. By using this system, users confirm their understanding and agreement to these rules for a safe, efficient, and responsible user experience.\n\n',
-                          style: TextStyle(fontSize: 14, height: 1.5),
-                        ),
-                        const Text(
-                          'Guidelines',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.teal,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'To ensure the secure, accurate, and efficient operation of the Irrigauge: Soil Moisture Detection and Automated Irrigation System, all users are expected to follow these guidelines:\n\n'
-                          '1. Account Access and Management\n'
-                          '   • Only authorized users may access the mobile application and monitoring dashboard.\n'
-                          '   • Users must maintain the confidentiality of their usernames, passwords, or login credentials.\n'
-                          '   • Any suspected unauthorized access must be reported immediately to the system administrator.\n'
-                          '   • Users must log out properly after using the mobile application to prevent unauthorized access.\n\n'
-                          '2. Sensor Data Monitoring and Accuracy\n'
-                          '   • Users should regularly monitor soil moisture, temperature, and humidity readings displayed in the mobile application.\n'
-                          '   • Sensor nodes must be installed correctly to ensure accurate environmental readings.\n'
-                          '   • Any unusual or inaccurate readings should be reported for calibration or maintenance.\n'
-                          '   • Only authorized personnel may modify sensor configurations or system settings.\n\n'
-                          '3. Irrigation Control and System Usage\n'
-                          '   • The automated irrigation function should only be used for its intended agricultural or gardening purpose.\n'
-                          '   • Users must monitor irrigation activity logs to verify proper pump or valve operation.\n'
-                          '   • Manual override functions, if available, must only be used when necessary.\n'
-                          '   • The system’s automation recommendations should be used as a guide for water management decisions.\n\n'
-                          '4. Data Security and Privacy\n'
-                          '   • All stored sensor data, irrigation history, and user information are confidential.\n'
-                          '   • Sharing, altering, or deleting system data without authorization is strictly prohibited.\n'
-                          '   • Users must respect privacy and system security to maintain trust among stakeholders.\n\n'
-                          '5. Gateway Node, Connectivity, and Communication\n'
-                          '   • The Gateway Node must remain powered and connected to the internet for proper synchronization with the cloud database.\n'
-                          '   • Bluetooth and LoRaWAN communication devices must be maintained in good working condition.\n'
-                          '   • Signal obstructions or long communication interruptions should be reported immediately.\n'
-                          '   • Local storage should be checked regularly to ensure backup data is properly saved during internet outages.\n\n'
-                          '6. Power Supply and Hardware Maintenance\n'
-                          '   • Solar panels, batteries, and connected hardware must be inspected regularly for proper operation.\n'
-                          '   • Damaged wiring, drained batteries, or malfunctioning sensors should be replaced immediately.\n'
-                          '   • Hardware must be protected from water damage, excessive heat, pests, or accidental physical damage.\n\n'
-                          '7. System Maintenance and Updates\n'
-                          '   • Regular software updates, database backups, and hardware inspections must be conducted.\n'
-                          '   • Users will be informed in advance regarding maintenance schedules whenever possible.\n'
-                          '   • Any bugs, errors, or anomalies encountered in the system should be reported promptly.\n'
-                          '   • Continuous maintenance is necessary to preserve long-term system efficiency, accuracy, and reliability.',
-                          style: TextStyle(fontSize: 14, height: 1.5),
-                        ),
-                        const SizedBox(height: 24),
-                        Center(
-                          child: ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2E9E9E),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 32,
-                                vertical: 12,
-                              ),
-                            ),
-                            child: const Text(
-                              'I AGREE',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return LegalDocumentScreen(
+      title: 'Terms and conditions',
+      intro:
+          'These terms are the agreement between you and the developers of '
+          'Irrigauge (“we”, “us”) about your use of the Irrigauge mobile app. '
+          'Read them before you create an account. By signing up, signing in '
+          'or using the app, you accept them.',
+      sections: _sections,
+      footer: LegalCrossLink(
+        icon: Icons.privacy_tip_outlined,
+        title: 'Privacy policy',
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+            ),
       ),
     );
   }
 }
+
+const List<LegalSection> _sections = [
+  LegalSection(
+    'Who can use the app',
+    paragraphs: [
+      'You need to be 18 or older, or have a parent or guardian’s permission, '
+          'to use Irrigauge. You must also be able to enter into a binding '
+          'agreement where you live.',
+    ],
+  ),
+  LegalSection(
+    'Your account',
+    paragraphs: [
+      'You can sign in with an email and password, with Google, or with a '
+          'phone number. Give us accurate details and keep them up to date.',
+      'You are responsible for what happens under your account, so keep your '
+          'password and the codes sent to your phone to yourself. If you think '
+          'someone else has got into your account, change your password and '
+          'write to us at ${LegalInfo.contactEmail}.',
+    ],
+  ),
+  LegalSection(
+    'What the app does',
+    paragraphs: [
+      'Irrigauge shows readings from the soil moisture, temperature and '
+          'humidity sensors connected to your gateway, keeps a history of '
+          'them, and lets you set the moisture threshold and pump duration '
+          'used for watering.',
+      'The app does not water your plants by itself. Watering is carried out '
+          'by your pump node and gateway, using the settings they last '
+          'received. If your phone is off, out of range or offline, they carry '
+          'on with those settings.',
+      'A change you make in the app counts only once the gateway and the pump '
+          'node have received it. The app shows how far the change has got. '
+          'If a step fails, the change may not have been applied, so check the '
+          'values on the Threshold tab afterwards.',
+    ],
+  ),
+  LegalSection(
+    'Readings and their limits',
+    paragraphs: [
+      'Readings come from sensors you place in the soil, and sensors can be '
+          'wrong. They drift, corrode, lose power, or sit in a spot that does '
+          'not represent the rest of the bed. Values can arrive late, and the '
+          'History screen shows averages over ten-minute windows, not every '
+          'individual measurement. When a sensor is not reporting, the app '
+          'shows “--” instead of a number.',
+      'Use the app as an aid. Check your plants, your water supply and your '
+          'equipment yourself, especially in hot weather, after you change '
+          'settings, and before you leave a system running unattended.',
+    ],
+  ),
+  LegalSection(
+    'Your equipment and installation',
+    paragraphs: [
+      'You buy, install and maintain the sensors, gateway, pump, tubing and '
+          'power supply. That includes keeping the electronics dry, keeping '
+          'the pump below the water level so it cannot run dry, and following '
+          'the instructions that come with each part and any electrical or '
+          'safety rules where you live. If you are unsure about wiring or '
+          'mains power, ask a qualified person.',
+      'We are not responsible for damage caused by the way equipment was '
+          'installed, powered or maintained.',
+    ],
+  ),
+  LegalSection(
+    'Connecting to a device',
+    paragraphs: [
+      'You can connect over Bluetooth when you are near the gateway, or '
+          'remotely over the internet with the Device ID. Only connect to '
+          'devices that you own or that the owner has let you use.',
+      'Treat the Device ID and its QR code like a key. Do not post them '
+          'publicly. Anyone who has them may be able to reach your device '
+          'through the app.',
+    ],
+  ),
+  LegalSection(
+    'Notifications',
+    paragraphs: [
+      'If notifications are on, the app shows an alert on your phone when it '
+          'sees the pump turn on, at most once a day. Alerts depend on your '
+          'phone’s settings, battery saving and connection, so some may be '
+          'late or never arrive. Do not rely on them for anything urgent. You '
+          'can switch them off in Settings.',
+    ],
+  ),
+  LegalSection(
+    'Using the app properly',
+    paragraphs: [
+      'Do not use the app to control or watch devices you have no right to, '
+          'try to get into other people’s accounts or data, interfere with the '
+          'servers the app depends on, or copy, modify or reverse engineer the '
+          'app except where the law allows it. We may suspend an account that '
+          'does any of these.',
+    ],
+  ),
+  LegalSection(
+    'Availability and changes',
+    paragraphs: [
+      'Remote access depends on your internet connection and on services run '
+          'by Google, including Firebase. They can be slow or unavailable, and '
+          'we do not promise the app will run without interruption or errors.',
+      'We may change, add or remove features and release updates. Newer '
+          'gateway firmware may need a newer version of the app, and the other '
+          'way round.',
+    ],
+  ),
+  LegalSection(
+    'Ownership',
+    paragraphs: [
+      'The app, its name, logo and design belong to us or our licensors. We '
+          'give you a personal, non-exclusive license to use the app on your '
+          'own devices for as long as these terms apply. You may not sell, '
+          'rent or sublicense it. The readings and settings of your system '
+          'remain yours.',
+    ],
+  ),
+  LegalSection(
+    'No warranty',
+    paragraphs: [
+      'The app is provided as it is and as available. To the extent the law '
+          'allows, we make no promise that it will meet your needs, that '
+          'readings will be accurate, or that your plants will get the water '
+          'they need.',
+    ],
+  ),
+  LegalSection(
+    'Liability',
+    paragraphs: [
+      'To the extent the law allows, we are not liable for loss of crops or '
+          'plants, water use or water damage, damage to your pump or other '
+          'equipment, lost data, or any indirect or consequential loss that '
+          'comes from using the app or from being unable to use it. Nothing '
+          'in these terms limits liability that the law does not allow us to '
+          'limit.',
+    ],
+  ),
+  LegalSection(
+    'Ending your use',
+    paragraphs: [
+      'You can stop using the app at any time by signing out and '
+          'uninstalling it. To have your account and data deleted, write to '
+          'us at the address in section 16. We may suspend or end your access '
+          'if you break these terms, or if we stop offering the app. The '
+          'sections on ownership, warranty, liability and governing law '
+          'continue after that.',
+    ],
+  ),
+  LegalSection(
+    'Changes to these terms',
+    paragraphs: [
+      'We may update these terms. The date at the top shows the latest '
+          'revision. If a change matters to how you use the app, such as a new '
+          'restriction, we will tell you in the app before it applies. If you '
+          'keep using the app after a change takes effect, you accept the new '
+          'version.',
+    ],
+  ),
+  LegalSection(
+    'Governing law',
+    paragraphs: [
+      'These terms are governed by the laws of the Republic of the '
+          'Philippines. If something goes wrong, please tell us first so we '
+          'can try to sort it out directly. If that does not work, the courts '
+          'of the Philippines can decide it.',
+    ],
+  ),
+  LegalSection(
+    'Contact',
+    paragraphs: [
+      'Questions about these terms: ${LegalInfo.contactEmail}.',
+      'How your personal information is handled is covered separately in the '
+          'privacy policy.',
+    ],
+  ),
+];

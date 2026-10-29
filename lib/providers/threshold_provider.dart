@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/pump_limits.dart';
 import '../services/ble_gateway_service.dart';
 import '../services/ble_protocol.dart';
 import 'connection_service.dart';
@@ -105,6 +106,10 @@ class ThresholdProvider extends ChangeNotifier {
   CommandResult? _lastCommandResult;
   String? _lastBleError;
   bool _commandInFlight = false;
+  Timer? _cmdTimeout; // clears _commandInFlight if the pump node never answers
+  Timer? _bleDebounce; // collapses rapid slider / +- changes into one command
+  static const Duration _cmdTimeoutAfter = Duration(seconds: 45);
+  static const Duration _bleDebounceFor = Duration(milliseconds: 400);
 
   /// Latest progress of a settings change sent over Bluetooth.
   CommandResult? get lastCommandResult => _lastCommandResult;
@@ -114,6 +119,11 @@ class ThresholdProvider extends ChangeNotifier {
 
   bool get usingBluetooth =>
       ConnectionService().isConnected && ConnectionService().isBluetooth;
+
+  /// A device is paired and connected, so changes actually reach the pump.
+  bool get hasDevice =>
+      ConnectionService().isConnected &&
+      ConnectionService().connectedDeviceId.isNotEmpty;
 
   ThresholdProvider(this._prefs) {
     _loadLocalSettings();
@@ -138,7 +148,7 @@ class ThresholdProvider extends ChangeNotifier {
     // Safety limits.
     _irrigationThreshold = _irrigationThreshold.clamp(0.0, 100.0);
 
-    _pumpDuration = _pumpDuration.clamp(0, 180);
+    _pumpDuration = _pumpDuration.clamp(PumpLimits.min, PumpLimits.max);
 
     _irrigationMode = _normalizeMode(_irrigationMode);
   }
@@ -219,7 +229,7 @@ class ThresholdProvider extends ChangeNotifier {
   // ============================================================
 
   set pumpDuration(int value) {
-    final clamped = value.clamp(0, 180);
+    final clamped = value.clamp(PumpLimits.min, PumpLimits.max);
 
     if (_pumpDuration == clamped) {
       return;
@@ -307,6 +317,8 @@ class ThresholdProvider extends ChangeNotifier {
       _stopBleSettings();
       _stopFirestoreListener();
     }
+    // Lets the Threshold screen show / hide its "not connected" banner.
+    notifyListeners();
   }
 
   // ============================================================
@@ -392,7 +404,7 @@ class ThresholdProvider extends ChangeNotifier {
     if (data.containsKey(durationField)) {
       final value = _parseInt(data[durationField]);
 
-      final clamped = value.clamp(0, 180);
+      final clamped = value.clamp(PumpLimits.min, PumpLimits.max);
 
       if (_pumpDuration != clamped) {
         _pumpDuration = clamped;
@@ -438,7 +450,8 @@ class ThresholdProvider extends ChangeNotifier {
   Future<void> syncSettingsToFirestore() async {
     // Bluetooth is active: use the gateway's own configuration pipeline.
     if (usingBluetooth) {
-      await _sendSettingsOverBle();
+      _bleDebounce?.cancel();
+      _bleDebounce = Timer(_bleDebounceFor, _sendSettingsOverBle);
       return;
     }
 
@@ -568,7 +581,11 @@ class ThresholdProvider extends ChangeNotifier {
     _bleSettingsSub = ble.settingsStream.listen(_applyGatewaySettings);
     _bleResultSub = ble.resultStream.listen((r) {
       _lastCommandResult = r;
-      if (r.isTerminal) _commandInFlight = false;
+      _lastBleError = null;
+      if (r.isTerminal) {
+        _commandInFlight = false;
+        _cmdTimeout?.cancel();
+      }
       notifyListeners();
     });
     final current = ble.latestSettings;
@@ -580,6 +597,8 @@ class ThresholdProvider extends ChangeNotifier {
     _bleSettingsSub = null;
     _bleResultSub?.cancel();
     _bleResultSub = null;
+    _cmdTimeout?.cancel();
+    _bleDebounce?.cancel();
     _commandInFlight = false;
   }
 
@@ -595,7 +614,7 @@ class ThresholdProvider extends ChangeNotifier {
       _prefs.setDouble(_irrigationKey, _irrigationThreshold);
       changed = true;
     }
-    final dur = s.durationS.clamp(0, 180);
+    final dur = s.durationS.clamp(PumpLimits.min, PumpLimits.max);
     if (_pumpDuration != dur) {
       _pumpDuration = dur;
       _prefs.setInt(_pumpDurationKey, _pumpDuration);
@@ -617,21 +636,32 @@ class ThresholdProvider extends ChangeNotifier {
 
     try {
       _commandInFlight = true;
+      _cmdTimeout?.cancel();
+      _cmdTimeout = Timer(_cmdTimeoutAfter, () {
+        if (!_commandInFlight) return;
+        _commandInFlight = false;
+        _lastBleError =
+            'The pump node did not confirm in time. Check that it is powered and in range.';
+        notifyListeners();
+      });
       await ble.sendSettings(
         thresholdPct: _irrigationThreshold.round().clamp(0, 100),
-        // The gateway rejects 0 s; the UI allows 0.
-        durationS: _pumpDuration < 1 ? 1 : _pumpDuration,
+        durationS: _pumpDuration.clamp(PumpLimits.min, PumpLimits.max),
       );
+      notifyListeners(); // shows "waiting for the pump node"
     } on BleException catch (e) {
-      _commandInFlight = false;
-      _lastBleError = e.message;
       debugPrint('BLE settings send failed: ${e.message}');
-      notifyListeners();
+      _failCommand(e.message);
     } on ArgumentError catch (e) {
-      _commandInFlight = false;
-      _lastBleError = 'Invalid settings: ${e.message}';
-      notifyListeners();
+      _failCommand('Invalid settings: ${e.message}');
     }
+  }
+
+  void _failCommand(String message) {
+    _cmdTimeout?.cancel();
+    _commandInFlight = false;
+    _lastBleError = message;
+    notifyListeners();
   }
 
   // ============================================================

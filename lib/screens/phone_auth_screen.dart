@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../config/app_messages.dart';
+import '../services/auth_service.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/foreground_card.dart';
 import '../widgets/gradient_background.dart';
@@ -35,13 +38,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     setState(() => _isLoading = true);
     String phoneNumber = _phoneController.text.trim();
     if (!phoneNumber.startsWith('+')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Enter phone number with country code, e.g., +639*********',
-          ),
-        ),
-      );
+      AppNotice.warning('Enter the phone number with country code, e.g., +639*********.');
       setState(() => _isLoading = false);
       return;
     }
@@ -50,16 +47,13 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
         phoneNumber: phoneNumber,
         verificationCompleted: (PhoneAuthCredential credential) async {
           // Auto-retrieve and sign in (Android only)
-          await FirebaseAuth.instance.signInWithCredential(credential);
+          await AuthService().signInWithPhoneCredential(credential);
           if (mounted) _navigateToMain();
         },
         verificationFailed: (FirebaseAuthException e) {
-          String message = 'Verification failed: ${e.message}';
-          if (mounted)
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(message)));
+          if (!mounted) return;
           setState(() => _isLoading = false);
+          AppNotice.error(AuthService().describe(e).message);
         },
         codeSent: (verificationId, resendToken) {
           setState(() {
@@ -74,11 +68,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
           _verificationId = verificationId;
         },
       );
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
+      AppNotice.error(AppMessages.generic);
     }
   }
 
@@ -93,9 +86,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   Future<void> _verifyOTP() async {
     if (_otpController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter OTP')));
+      AppNotice.warning('Enter the code we sent you.');
       return;
     }
     setState(() => _isLoading = true);
@@ -104,13 +95,14 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
         verificationId: _verificationId,
         smsCode: _otpController.text.trim(),
       );
-      await FirebaseAuth.instance.signInWithCredential(credential);
+      await AuthService().signInWithPhoneCredential(credential);
       if (mounted) _navigateToMain();
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Invalid OTP: ${e.toString()}')));
+      AppNotice.error(
+        e is AuthFailure ? e.message : 'Invalid or expired code. Try again.',
+      );
     }
   }
 
@@ -170,7 +162,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    _otpSent ? 'Enter OTP' : 'Phone Sign Up',
+                                    _otpSent ? 'Enter OTP' : 'Phone Sign-in',
                                     style: const TextStyle(
                                       fontSize: 32,
                                       fontWeight: FontWeight.bold,
@@ -247,7 +239,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                                     child: TextButton(
                                       onPressed: () => Navigator.pop(context),
                                       child: const Text(
-                                        'Back to Sign Up',
+                                        'Back',
                                         style: TextStyle(fontSize: 13),
                                       ),
                                     ),

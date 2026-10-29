@@ -6,8 +6,10 @@ import '../config/app_info.dart';
 import '../providers/connection_service.dart';
 import '../widgets/app_header.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/connection_actions.dart';
 import '../widgets/connection_screen.dart';
 import '../widgets/gradient_background.dart';
+import '../widgets/privacy_screen.dart';
 import '../widgets/shell_scope.dart';
 import '../widgets/terms_screen.dart';
 import 'about_screen.dart';
@@ -25,15 +27,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // Stored values are kept identical to the previous version so existing
-  // preferences (and any code reading them) keep working.
-  static const Map<String, String> _unitOptions = {
-    'Metric (%)': 'Percent (%)',
-    'Decimal (0-1)': 'Decimal (0–1)',
-  };
-
   bool _notificationsEnabled = true;
-  String _units = 'Metric (%)';
 
   @override
   void initState() {
@@ -46,14 +40,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     setState(() {
       _notificationsEnabled = prefs.getBool('notifications') ?? true;
-      _units = prefs.getString('units') ?? 'Metric (%)';
     });
   }
 
   Future<void> _savePreferences() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notifications', _notificationsEnabled);
-    await prefs.setString('units', _units);
   }
 
   String _getInitials() {
@@ -77,33 +69,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _openConnection() => _push(const ConnectionScreen());
 
-  Future<void> _confirmDisconnect() async {
-    final ok = await AppDialog.confirm(
-      context,
-      title: 'Disconnect device?',
-      message:
-          'You’ll stop seeing live readings until you reconnect. '
-          'Your saved settings aren’t changed.',
-      confirmLabel: 'Disconnect',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-
-    ConnectionService().disconnect();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Disconnected'),
-        backgroundColor: AppUi.teal,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'Reconnect',
-          textColor: Colors.white,
-          onPressed: _openConnection,
-        ),
-      ),
-    );
-  }
+  Future<void> _confirmDisconnect() =>
+      ConnectionActions.confirmDisconnect(context);
 
   // ---------------------------------------------------------------- build
 
@@ -304,11 +271,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const AppDivider(),
                 AppInfoRow(
                   label: 'Device ID',
-                  value: '${deviceId ?? 'Unknown'}',
+                  value: deviceId.isEmpty ? 'Unknown' : deviceId,
                 ),
                 AppInfoRow(
                   label: 'Connection',
-                  value: '${method ?? 'Unknown'}',
+                  value: method == 'bluetooth' ? 'Bluetooth' : 'Remote',
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -378,16 +345,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: _setNotifications,
             ),
           ),
-          const AppDivider(),
-          const AppTile(
-            icon: Icons.straighten_rounded,
-            title: 'Moisture units',
-            subtitle: 'Show moisture as a percentage or a 0–1 value',
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _buildUnitsSelector(),
-          ),
         ],
       ),
     );
@@ -396,55 +353,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _setNotifications(bool value) {
     setState(() => _notificationsEnabled = value);
     _savePreferences();
-  }
-
-  void _setUnits(String value) {
-    if (value == _units) return;
-    setState(() => _units = value);
-    _savePreferences();
-  }
-
-  Widget _buildUnitsSelector() {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        children: [
-          for (final option in _unitOptions.entries)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _setUnits(option.key),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color:
-                        _units == option.key ? AppUi.teal : Colors.transparent,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Text(
-                    option.value,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          _units == option.key
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                      color:
-                          _units == option.key ? Colors.white : Colors.white70,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 
   // ------------------------------------------------------- help & support
@@ -496,18 +404,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           AppTile(
             icon: Icons.privacy_tip_outlined,
             title: 'Privacy policy',
-            onTap:
-                () => AppDialog.info(
-                  context,
-                  title: 'Privacy policy',
-                  message:
-                      'Your data is stored securely and never shared with third parties.',
-                ),
+            onTap: () => _push(const PrivacyScreen()),
           ),
           const AppDivider(),
           AppTile(
             icon: Icons.description_outlined,
-            title: 'Terms of use',
+            title: 'Terms and conditions',
             onTap: () => _push(const TermsScreen()),
           ),
         ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_info.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/app_ui.dart';
 
 class VersionScreen extends StatelessWidget {
@@ -12,14 +13,7 @@ class VersionScreen extends StatelessWidget {
       ClipboardData(text: '${AppInfo.appName} ${AppInfo.fullVersion}'),
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Version info copied'),
-        backgroundColor: AppUi.teal,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    AppNotice.success('Version info copied');
   }
 
   @override

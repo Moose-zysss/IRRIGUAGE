@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:irriguage/providers/connection_service.dart';
 
+import 'connection_actions.dart';
 import 'connection_screen.dart';
 import 'shell_scope.dart';
 
@@ -75,7 +76,7 @@ class _ConnectionStatusButton extends StatelessWidget {
         return GestureDetector(
           onTap: () {
             if (isConnected) {
-              _showDisconnectDialog(context);
+              ConnectionActions.confirmDisconnect(context);
             } else {
               Navigator.push(
                 context,
@@ -128,51 +129,6 @@ class _ConnectionStatusButton extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  void _showDisconnectDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text('Disconnect'),
-            content: const Text('Disconnect from the current device?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  ConnectionService().disconnect();
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text('Disconnected'),
-                      backgroundColor: Color(0xFF2E9E9E),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepOrange,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                ),
-                child: const Text('Disconnect'),
-              ),
-            ],
-          ),
     );
   }
 }

@@ -1,12 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_messages.dart';
+import '../config/pump_limits.dart';
 import '../providers/threshold_provider.dart';
+import '../services/ble_protocol.dart';
 import '../widgets/app_header.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/shell_scope.dart';
 
+/// Irrigation settings screen.
+///
+/// Layout (top → bottom), all sized at a fixed 1.0 scale and wrapped in a
+/// [FittedBox] (same strategy as the dashboard) so EVERYTHING always fits
+/// above the navigation bar without scrolling:
+///
+///   Status banner ............. only when there is something to report
+///   Current configuration ..... active preset, reset, current values
+///   Irrigation parameters ..... two slim inline rows (threshold, duration)
+///   Plant presets ............. built-in tiles + "My presets" row
+///
+/// While the keyboard is open the page switches to a scroll view so the text
+/// fields stay usable instead of the whole page shrinking.
 class ThresholdScreen extends StatelessWidget {
   const ThresholdScreen({super.key});
 
@@ -17,12 +36,14 @@ class ThresholdScreen extends StatelessWidget {
   // Built-in presets: name, threshold (%), duration (sec)
   static const List<_Preset> _builtIn = [
     _Preset('Tomato', 45, 25),
-    _Preset('Watermelon', 35, 40),
+    _Preset('Eggplant', 35, 40),
     _Preset('Cabbage', 55, 20),
   ];
 
-  double _scale(BuildContext context) =>
-      (MediaQuery.of(context).size.width / 375).clamp(0.8, 1.2);
+  static const int _thresholdMin = 0;
+  static const int _thresholdMax = 100;
+
+  static const double _tileHeight = 48;
 
   // ------------------------------------------------------------
   // ACTIONS
@@ -32,6 +53,21 @@ class ThresholdScreen extends StatelessWidget {
     if (threshold != null) p.irrigationThreshold = threshold.toDouble();
     if (duration != null) p.pumpDuration = duration;
     p.syncSettingsToFirestore();
+  }
+
+  /// Name of the preset whose values match the current settings, if any.
+  String? _activePresetName(ThresholdProvider p, int threshold, int duration) {
+    for (final preset in _builtIn) {
+      if (preset.threshold == threshold && preset.duration == duration) {
+        return preset.name;
+      }
+    }
+    for (final preset in p.customPresets) {
+      if (preset.threshold == threshold && preset.duration == duration) {
+        return preset.name;
+      }
+    }
+    return null;
   }
 
   void _confirmReset(BuildContext context, ThresholdProvider p) {
@@ -72,6 +108,7 @@ class ThresholdScreen extends StatelessWidget {
     final name = TextEditingController();
     final threshold = TextEditingController();
     final duration = TextEditingController();
+    final error = ValueNotifier<String?>(null);
 
     InputDecoration deco(String label, {String? suffix}) => InputDecoration(
       labelText: label,
@@ -105,13 +142,32 @@ class ThresholdScreen extends StatelessWidget {
                     controller: threshold,
                     style: const TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: deco('Moisture threshold', suffix: '%'),
                   ),
                   TextField(
                     controller: duration,
                     style: const TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: deco('Pump duration', suffix: 'sec'),
+                  ),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: error,
+                    builder:
+                        (_, msg, __) =>
+                            msg == null
+                                ? const SizedBox.shrink()
+                                : Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    msg,
+                                    style: const TextStyle(
+                                      color: Colors.orangeAccent,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
                   ),
                 ],
               ),
@@ -129,16 +185,23 @@ class ThresholdScreen extends StatelessWidget {
                   final n = name.text.trim();
                   final t = int.tryParse(threshold.text.trim());
                   final d = int.tryParse(duration.text.trim());
-                  if (n.isNotEmpty && t != null && d != null) {
-                    p.addCustomPreset(
-                      CustomPreset(
-                        name: n,
-                        threshold: t.clamp(0, 100),
-                        duration: d.clamp(0, 180),
-                      ),
-                    );
-                    Navigator.pop(ctx);
+                  if (n.isEmpty) {
+                    error.value = 'Enter a plant name.';
+                    return;
                   }
+                  if (t == null || t < _thresholdMin || t > _thresholdMax) {
+                    error.value = 'Moisture threshold must be 0–100%.';
+                    return;
+                  }
+                  if (d == null || d < PumpLimits.min || d > PumpLimits.max) {
+                    error.value =
+                        'Pump duration must be ${PumpLimits.min}–${PumpLimits.max} sec.';
+                    return;
+                  }
+                  p.addCustomPreset(
+                    CustomPreset(name: n, threshold: t, duration: d),
+                  );
+                  Navigator.pop(ctx);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _teal,
@@ -216,41 +279,75 @@ class ThresholdScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = _scale(context);
-
     final body = SafeArea(
       top: false,
       child: Consumer<ThresholdProvider>(
         builder: (ctx, p, _) {
           final threshold = p.irrigationThreshold.round();
           final duration = p.pumpDuration;
+          final activePreset = _activePresetName(p, threshold, duration);
+          final banner = _bannerInfo(p);
+          final keyboard = MediaQuery.of(ctx).viewInsets.bottom;
 
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.only(
-              left: 16 * scale,
-              right: 16 * scale,
-              top: 8 * scale,
-              // extra room so fields stay visible above the keyboard
-              bottom: 8 * scale + MediaQuery.of(ctx).viewInsets.bottom,
-            ),
-            child: Column(
-              children: [
-                SizedBox(height: 8 * scale),
-                _buildSummaryCard(
-                  scale: scale,
-                  threshold: threshold,
-                  duration: duration,
-                  onReset: () => _confirmReset(ctx, p),
+          return LayoutBuilder(
+            builder: (ctx, c) {
+              final contentWidth = c.maxWidth - 32;
+
+              Widget content(double width) => SizedBox(
+                width: width,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (banner != null) _buildStatusBanner(banner),
+
+                    _sectionTitle('Current configuration'),
+                    const SizedBox(height: 8),
+                    _buildSummaryCard(
+                      threshold: threshold,
+                      duration: duration,
+                      activePreset: activePreset,
+                      onReset: () => _confirmReset(ctx, p),
+                    ),
+                    const SizedBox(height: 14),
+
+                    _sectionTitle('Irrigation parameters'),
+                    const SizedBox(height: 8),
+                    _buildParametersCard(p),
+                    const SizedBox(height: 14),
+
+                    _sectionTitle(
+                      'Plant presets',
+                      trailing: _addPresetButton(ctx, p),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildPresetsCard(ctx, p, threshold, duration),
+                  ],
                 ),
-                SizedBox(height: 16 * scale),
-                _buildSettingsCard(ctx, p, scale),
-                SizedBox(height: 16 * scale),
-                _buildPresetsCard(ctx, p, scale, threshold, duration),
-                SizedBox(height: 24 * scale),
-              ],
-            ),
+              );
+
+              // Keyboard open: scroll so the text fields stay reachable.
+              if (keyboard > 0) {
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + keyboard),
+                  child: content(contentWidth),
+                );
+              }
+
+              // Normal: scale the whole page down if it is taller than the
+              // space available, so all content always fits.
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: content(contentWidth),
+                ),
+              );
+            },
           );
         },
       ),
@@ -265,64 +362,256 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   // ------------------------------------------------------------
-  // SUMMARY CARD
+  // SHARED HELPERS
+  // ------------------------------------------------------------
+
+  /// Section title, same style as the dashboard (icon + bold title).
+  Widget _sectionTitle(String title, {Widget? trailing}) {
+    return SizedBox(
+      height: 28,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+  }
+
+  /// Small uppercase label for a group inside a card.
+  Widget _groupLabel({required String label, String? badge, String? hint}) {
+    return SizedBox(
+      height: 16,
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.1,
+              color: Colors.white70,
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(fontSize: 9.5, color: Colors.white70),
+              ),
+            ),
+          ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: Divider(
+              color: Colors.white.withValues(alpha: 0.12),
+              height: 1,
+            ),
+          ),
+          if (hint != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              hint,
+              style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // STATUS BANNER (not connected / Bluetooth command progress / errors)
+  // ------------------------------------------------------------
+
+  _BannerInfo? _bannerInfo(ThresholdProvider p) {
+    final result = p.lastCommandResult;
+
+    if (!p.hasDevice) {
+      return _BannerInfo(
+        message: AppMessages.settingsNotSent,
+        kind: NoticeKind.warning,
+        icon: AppNotice.iconOf(NoticeKind.warning),
+      );
+    }
+    if (p.lastBleError != null) {
+      return _BannerInfo(
+        message: p.lastBleError!,
+        kind: NoticeKind.error,
+        icon: AppNotice.iconOf(NoticeKind.error),
+      );
+    }
+    if (p.usingBluetooth && result != null) {
+      if (result.isSuccess) {
+        return _BannerInfo(
+          message: result.message,
+          kind: NoticeKind.success,
+          icon: AppNotice.iconOf(NoticeKind.success),
+        );
+      }
+      if (result.stage == CommandStage.failed ||
+          result.stage == CommandStage.rejected) {
+        return _BannerInfo(
+          message: result.message,
+          kind: NoticeKind.error,
+          icon: AppNotice.iconOf(NoticeKind.error),
+        );
+      }
+      // still being delivered to the pump node
+      return _BannerInfo(
+        message: result.message,
+        kind: NoticeKind.info,
+        icon: AppNotice.iconOf(NoticeKind.warning),
+        busy: true,
+      );
+    }
+    return null;
+  }
+
+  Widget _buildStatusBanner(_BannerInfo info) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AppBanner(
+        kind: info.kind,
+        message: info.message,
+        icon: info.icon,
+        busy: info.busy,
+        scale: 1,
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // CURRENT CONFIGURATION
   // ------------------------------------------------------------
 
   Widget _buildSummaryCard({
-    required double scale,
     required int threshold,
     required int duration,
+    required String? activePreset,
     required VoidCallback onReset,
   }) {
+    final matches = activePreset != null;
+
     return _glassCard(
-      scale: scale,
+      padding: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // Takes all the width the Reset button leaves, so the preset
+              // name is shown in full (wraps to a 2nd line if it is long).
               Expanded(
-                child: Text(
-                  'Irrigation Settings',
-                  style: TextStyle(
-                    fontSize: 20 * scale,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        matches
+                            ? Colors.greenAccent.withValues(alpha: 0.18)
+                            : Colors.black.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color:
+                          matches
+                              ? Colors.greenAccent
+                              : Colors.white.withValues(alpha: 0.3),
+                      width: matches ? 1.6 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        matches ? Icons.check_circle : Icons.tune_rounded,
+                        size: 24,
+                        color: matches ? Colors.greenAccent : Colors.white70,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              matches ? 'ACTIVE PRESET' : 'CURRENT SETUP',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.1,
+                                color:
+                                    matches
+                                        ? Colors.greenAccent
+                                        : Colors.white70,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              activePreset ?? 'Custom values',
+                              maxLines: 2,
+                              softWrap: true,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              IconButton(
+              const SizedBox(width: 6),
+              TextButton.icon(
                 onPressed: onReset,
-                tooltip: 'Reset to defaults',
-                icon: const Icon(
-                  Icons.restart_alt_rounded,
-                  color: Colors.greenAccent,
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: const Text('Reset', style: TextStyle(fontSize: 12.5)),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.greenAccent,
+                  minimumSize: const Size(0, 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                iconSize: 26 * scale,
-                splashRadius: 22 * scale,
               ),
             ],
           ),
-          SizedBox(height: 4 * scale),
-          Text(
-            'The pump starts when soil moisture drops below your threshold.',
-            style: TextStyle(fontSize: 12 * scale, color: Colors.white70),
-          ),
-          SizedBox(height: 16 * scale),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: _statTile(
-                  scale: scale,
                   icon: Icons.water_drop_outlined,
                   value: '$threshold%',
                   label: 'Moisture threshold',
                 ),
               ),
-              SizedBox(width: 12 * scale),
+              const SizedBox(width: 8),
               Expanded(
                 child: _statTile(
-                  scale: scale,
                   icon: Icons.timer_outlined,
                   value: '$duration sec',
                   label: 'Pump duration',
@@ -336,22 +625,21 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   Widget _statTile({
-    required double scale,
     required IconData icon,
     required String value,
     required String label,
   }) {
     return Container(
-      padding: EdgeInsets.all(12 * scale),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(16 * scale),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: Colors.greenAccent, size: 24 * scale),
-          SizedBox(width: 10 * scale),
+          Icon(icon, color: Colors.greenAccent, size: 20),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,8 +648,8 @@ class ThresholdScreen extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: TextStyle(
-                      fontSize: 18 * scale,
+                    style: const TextStyle(
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -371,10 +659,7 @@ class ThresholdScreen extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5 * scale,
-                    color: Colors.white70,
-                  ),
+                  style: const TextStyle(fontSize: 10, color: Colors.white70),
                 ),
               ],
             ),
@@ -385,349 +670,228 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   // ------------------------------------------------------------
-  // SETTINGS CARD (sliders + steppers + number box)
+  // IRRIGATION PARAMETERS (two slim inline rows)
   // ------------------------------------------------------------
 
-  Widget _buildSettingsCard(
-    BuildContext context,
-    ThresholdProvider p,
-    double scale,
-  ) {
+  Widget _buildParametersCard(ThresholdProvider p) {
     return _glassCard(
-      scale: scale,
+      padding: 8,
       child: Column(
         children: [
-          _settingControl(
-            context: context,
-            scale: scale,
+          _parameterRow(
             icon: Icons.opacity,
             title: 'Moisture threshold',
-            subtitle: 'Irrigate when moisture falls below this level',
-            value: p.irrigationThreshold,
-            min: 0,
-            max: 100,
-            unit: '%',
-            onChanged: (v) => p.irrigationThreshold = v,
-            onChangeEnd: (_) => p.syncSettingsToFirestore(),
-            onTyped: (v) => p.irrigationThreshold = v.toDouble(),
-            onCommit: p.syncSettingsToFirestore,
-            onStep:
-                (delta) => _setValues(
-                  p,
-                  threshold: (p.irrigationThreshold.round() + delta).clamp(
-                    0,
-                    100,
-                  ),
-                ),
+            subtitle: 'Pump starts below · $_thresholdMin–$_thresholdMax%',
+            field: _ValueStepper(
+              value: p.irrigationThreshold.round(),
+              min: _thresholdMin,
+              max: _thresholdMax,
+              unit: '%',
+              onChanged: (v) => p.irrigationThreshold = v.toDouble(),
+              onCommit: p.syncSettingsToFirestore,
+            ),
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 16 * scale),
-            child: Divider(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          _settingControl(
-            context: context,
-            scale: scale,
+          const SizedBox(height: 6),
+          _parameterRow(
             icon: Icons.timelapse,
             title: 'Pump duration',
-            subtitle: 'How long the pump runs each cycle',
-            value: p.pumpDuration.toDouble(),
-            min: 0,
-            max: 180,
-            unit: ' sec',
-            onChanged: (v) => p.pumpDuration = v.toInt(),
-            onChangeEnd: (_) => p.syncSettingsToFirestore(),
-            onTyped: (v) => p.pumpDuration = v,
-            onCommit: p.syncSettingsToFirestore,
-            onStep:
-                (delta) => _setValues(
-                  p,
-                  duration: (p.pumpDuration + delta).clamp(0, 180),
-                ),
+            subtitle: 'Per cycle · ${PumpLimits.min}–${PumpLimits.max} sec',
+            field: _ValueStepper(
+              value: p.pumpDuration,
+              min: PumpLimits.min,
+              max: PumpLimits.max,
+              unit: 'sec',
+              onChanged: (v) => p.pumpDuration = v,
+              onCommit: p.syncSettingsToFirestore,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _settingControl({
-    required BuildContext context,
-    required double scale,
+  /// One slim row: icon, title/subtitle on the left, stepper on the right.
+  Widget _parameterRow({
     required IconData icon,
     required String title,
     required String subtitle,
-    required double value,
-    required double min,
-    required double max,
-    required String unit,
-    required ValueChanged<double> onChanged,
-    required ValueChanged<double> onChangeEnd,
-    required ValueChanged<int> onTyped,
-    required VoidCallback onCommit,
-    required void Function(int delta) onStep,
+    required Widget field,
   }) {
-    final stepW = 32 * scale;
-    final gap = 8 * scale;
-    final fieldW = 76 * scale;
-
-    void step(int delta) {
-      FocusManager.instance.primaryFocus?.unfocus();
-      onStep(delta);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(8 * scale),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.greenAccent, size: 20 * scale),
-            ),
-            SizedBox(width: 12 * scale),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16 * scale,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 11 * scale,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 10 * scale),
-        Row(
-          children: [
-            _stepButton(scale, Icons.remove, () => step(-1)),
-            Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: Colors.orange.shade400,
-                  inactiveTrackColor: Colors.white30,
-                  thumbColor: Colors.white,
-                  overlayColor: Colors.white24,
-                  valueIndicatorColor: Colors.orange.shade400,
-                  valueIndicatorTextStyle: TextStyle(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.greenAccent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
-                    fontSize: 12 * scale,
                   ),
-                  trackHeight: 6.0 * scale,
                 ),
-                child: Slider(
-                  value: value.clamp(min, max),
-                  min: min,
-                  max: max,
-                  divisions: (max - min).round(),
-                  label: '${value.round()}$unit',
-                  onChangeStart:
-                      (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                  onChanged: onChanged,
-                  onChangeEnd: onChangeEnd,
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Colors.white70,
+                    height: 1.2,
+                  ),
                 ),
-              ),
+              ],
             ),
-            _stepButton(scale, Icons.add, () => step(1)),
-            SizedBox(width: gap),
-            SizedBox(
-              width: fieldW,
-              child: _ValueField(
-                value: value.round(),
-                min: min.round(),
-                max: max.round(),
-                unit: unit.trim(),
-                scale: scale,
-                onChanged: onTyped,
-                onCommit: onCommit,
-              ),
-            ),
-          ],
-        ),
-        // min / max labels aligned under the slider track
-        Row(
-          children: [
-            SizedBox(width: stepW),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6 * scale),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${min.round()}$unit',
-                      style: TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11 * scale,
-                      ),
-                    ),
-                    Text(
-                      '${max.round()}$unit',
-                      style: TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11 * scale,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(width: stepW + gap + fieldW),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _stepButton(double scale, IconData icon, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      child: Container(
-        width: 32 * scale,
-        height: 32 * scale,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.1),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-        ),
-        child: Icon(icon, color: Colors.white, size: 18 * scale),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: 148, child: field),
+        ],
       ),
     );
   }
 
   // ------------------------------------------------------------
-  // PRESETS CARD
+  // PLANT PRESETS (Built-in → My presets)
   // ------------------------------------------------------------
+
+  Widget _addPresetButton(BuildContext context, ThresholdProvider p) {
+    return ElevatedButton.icon(
+      onPressed: () => _showAddPresetDialog(context, p),
+      icon: const Icon(Icons.add, size: 16),
+      label: const Text('Add', style: TextStyle(fontSize: 12.5)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: _teal,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        elevation: 2,
+      ),
+    );
+  }
 
   Widget _buildPresetsCard(
     BuildContext context,
     ThresholdProvider p,
-    double scale,
     int threshold,
     int duration,
   ) {
     final custom = p.customPresets;
 
     return _glassCard(
-      scale: scale,
+      padding: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _groupLabel(label: 'Built-in', badge: '${_builtIn.length}'),
+          const SizedBox(height: 6),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  'Plant Presets',
-                  style: TextStyle(
-                    fontSize: 18 * scale,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+              for (int i = 0; i < _builtIn.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _presetTile(
+                    name: _builtIn[i].name,
+                    threshold: _builtIn[i].threshold,
+                    duration: _builtIn[i].duration,
+                    selected:
+                        _builtIn[i].threshold == threshold &&
+                        _builtIn[i].duration == duration,
+                    onTap:
+                        () => _setValues(
+                          p,
+                          threshold: _builtIn[i].threshold,
+                          duration: _builtIn[i].duration,
+                        ),
                   ),
                 ),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _showAddPresetDialog(context, p),
-                icon: Icon(Icons.add, size: 18 * scale),
-                label: Text(
-                  'Add custom',
-                  style: TextStyle(fontSize: 13 * scale),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _teal,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 12 * scale,
-                    vertical: 8 * scale,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20 * scale),
-                  ),
-                  elevation: 2,
-                ),
-              ),
+              ],
             ],
           ),
-          SizedBox(height: 4 * scale),
-          Text(
-            custom.isEmpty
-                ? 'Tap a plant to apply its settings.'
-                : 'Tap a plant to apply its settings. Press and hold a custom preset to delete it.',
-            style: TextStyle(fontSize: 12 * scale, color: Colors.white70),
+          const SizedBox(height: 10),
+          _groupLabel(
+            label: 'My presets',
+            badge: '${custom.length}',
+            hint: custom.isEmpty ? null : 'Hold to delete',
           ),
-          SizedBox(height: 14 * scale),
-          LayoutBuilder(
-            builder: (context, c) {
-              final gap = 12 * scale;
-              final tileWidth = (c.maxWidth - gap) / 2;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final preset in _builtIn)
-                    SizedBox(
-                      width: tileWidth,
-                      child: _presetTile(
-                        scale: scale,
-                        name: preset.name,
-                        threshold: preset.threshold,
-                        duration: preset.duration,
-                        selected:
-                            preset.threshold == threshold &&
-                            preset.duration == duration,
-                        onTap:
-                            () => _setValues(
-                              p,
-                              threshold: preset.threshold,
-                              duration: preset.duration,
-                            ),
-                      ),
-                    ),
-                  for (int i = 0; i < custom.length; i++)
-                    SizedBox(
-                      width: tileWidth,
-                      child: _presetTile(
-                        scale: scale,
-                        name: custom[i].name,
-                        threshold: custom[i].threshold,
-                        duration: custom[i].duration,
-                        isCustom: true,
-                        selected:
-                            custom[i].threshold == threshold &&
-                            custom[i].duration == duration,
-                        onTap:
-                            () => _setValues(
-                              p,
+          const SizedBox(height: 6),
+          // Fixed-height row: page height never depends on preset count.
+          SizedBox(
+            height: _tileHeight,
+            child:
+                custom.isEmpty
+                    ? _emptyCustomState()
+                    : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: custom.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder:
+                          (_, i) => SizedBox(
+                            width: 112,
+                            child: _presetTile(
+                              name: custom[i].name,
                               threshold: custom[i].threshold,
                               duration: custom[i].duration,
+                              isCustom: true,
+                              selected:
+                                  custom[i].threshold == threshold &&
+                                  custom[i].duration == duration,
+                              onTap:
+                                  () => _setValues(
+                                    p,
+                                    threshold: custom[i].threshold,
+                                    duration: custom[i].duration,
+                                  ),
+                              onLongPress:
+                                  () => _showDeletePresetDialog(
+                                    context,
+                                    p,
+                                    i,
+                                    custom[i].name,
+                                  ),
                             ),
-                        onLongPress:
-                            () => _showDeletePresetDialog(
-                              context,
-                              p,
-                              i,
-                              custom[i].name,
-                            ),
-                      ),
+                          ),
                     ),
-                ],
-              );
-            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyCustomState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.bookmark_add_outlined, color: Colors.white60, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'No custom presets yet. Tap Add to save your own.',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: Colors.white70),
+            ),
           ),
         ],
       ),
@@ -735,7 +899,6 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   Widget _presetTile({
-    required double scale,
     required String name,
     required int threshold,
     required int duration,
@@ -749,10 +912,9 @@ class ThresholdScreen extends StatelessWidget {
       onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: EdgeInsets.symmetric(
-          horizontal: 14 * scale,
-          vertical: 12 * scale,
-        ),
+        height: _tileHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
@@ -762,16 +924,17 @@ class ThresholdScreen extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(20 * scale),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color:
                 selected
                     ? Colors.greenAccent
                     : Colors.white.withValues(alpha: 0.3),
-            width: (selected ? 1.6 : 0.8) * scale,
+            width: selected ? 1.6 : 0.8,
           ),
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -781,25 +944,27 @@ class ThresholdScreen extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                      fontSize: 14 * scale,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
                 if (selected)
-                  Icon(
+                  const Icon(
                     Icons.check_circle,
                     color: Colors.greenAccent,
-                    size: 16 * scale,
+                    size: 14,
                   ),
               ],
             ),
-            SizedBox(height: 4 * scale),
+            const SizedBox(height: 2),
             Text(
-              '$threshold% moisture · $duration sec',
-              style: TextStyle(color: Colors.white70, fontSize: 11 * scale),
+              '$threshold% · $duration sec',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 10.5),
             ),
           ],
         ),
@@ -811,7 +976,7 @@ class ThresholdScreen extends StatelessWidget {
   // GLASS CARD
   // ------------------------------------------------------------
 
-  Widget _glassCard({required Widget child, required double scale}) {
+  Widget _glassCard({required Widget child, double padding = 16}) {
     return SizedBox(
       width: double.infinity,
       child: Container(
@@ -824,20 +989,17 @@ class ThresholdScreen extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(24 * scale),
-          border: Border.all(
-            color: Colors.teal.withValues(alpha: 0.3),
-            width: 1 * scale,
-          ),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8 * scale,
-              offset: Offset(0, 3 * scale),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Padding(padding: EdgeInsets.all(16 * scale), child: child),
+        child: Padding(padding: EdgeInsets.all(padding), child: child),
       ),
     );
   }
@@ -851,32 +1013,53 @@ class _Preset {
   const _Preset(this.name, this.threshold, this.duration);
 }
 
-/// Compact number box that sits beside a slider and stays in sync with it.
-/// Updates live while typing; clamps + saves on submit or when focus is lost.
-class _ValueField extends StatefulWidget {
+class _BannerInfo {
+  final String message;
+  final NoticeKind kind;
+  final IconData icon;
+  final bool busy;
+
+  const _BannerInfo({
+    required this.message,
+    required this.kind,
+    required this.icon,
+    this.busy = false,
+  });
+}
+
+// ==============================================================
+// VALUE STEPPER  ( −  [ 45 % ]  + )   — compact
+// ==============================================================
+
+/// Slider-free numeric input.
+///
+/// * Tap − / + for single steps, press and hold to repeat.
+/// * Type a value directly; it applies live and is clamped on submit / blur.
+/// * [onChanged] fires on every change (local state only).
+/// * [onCommit] fires once when the interaction ends (release / blur), so the
+///   provider syncs to Firestore without being spammed while holding +/-.
+class _ValueStepper extends StatefulWidget {
   final int value;
   final int min;
   final int max;
   final String unit;
-  final double scale;
   final ValueChanged<int> onChanged;
   final VoidCallback onCommit;
 
-  const _ValueField({
+  const _ValueStepper({
     required this.value,
     required this.min,
     required this.max,
     required this.unit,
-    required this.scale,
     required this.onChanged,
     required this.onCommit,
   });
 
   @override
-  State<_ValueField> createState() => _ValueFieldState();
+  State<_ValueStepper> createState() => _ValueStepperState();
 }
 
-class _ValueFieldState extends State<_ValueField> {
+class _ValueStepperState extends State<_ValueStepper> {
   late final TextEditingController _controller;
   late final FocusNode _focus;
 
@@ -888,24 +1071,30 @@ class _ValueFieldState extends State<_ValueField> {
   }
 
   @override
-  void didUpdateWidget(covariant _ValueField old) {
+  void didUpdateWidget(covariant _ValueStepper old) {
     super.didUpdateWidget(old);
-    // Follow slider / +- / preset / reset changes while not being edited.
+    // Follow +/- / preset / reset changes while the field isn't being edited.
     if (!_focus.hasFocus && _controller.text != '${widget.value}') {
       _controller.text = '${widget.value}';
     }
   }
 
   void _onFocusChange() {
-    if (!_focus.hasFocus) _commit();
+    if (!_focus.hasFocus) _commitTyped();
   }
 
-  void _commit() {
+  void _commitTyped() {
     final parsed = int.tryParse(_controller.text.trim());
-    final v = (parsed ?? widget.value).clamp(widget.min, widget.max);
+    final v = (parsed ?? widget.value).clamp(widget.min, widget.max).toInt();
     _controller.text = '$v';
     widget.onChanged(v);
     widget.onCommit();
+  }
+
+  void _step(int delta) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final next = (widget.value + delta).clamp(widget.min, widget.max).toInt();
+    if (next != widget.value) widget.onChanged(next);
   }
 
   @override
@@ -917,48 +1106,162 @@ class _ValueFieldState extends State<_ValueField> {
 
   @override
   Widget build(BuildContext context) {
-    final scale = widget.scale;
     OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14 * scale),
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: c, width: w),
     );
 
-    return TextField(
-      controller: _controller,
-      focusNode: _focus,
-      textAlign: TextAlign.center,
-      keyboardType: TextInputType.number,
-      textInputAction: TextInputAction.done,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(3),
-      ],
-      cursorColor: Colors.greenAccent,
-      style: TextStyle(
-        fontSize: 15 * scale,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: Colors.black.withValues(alpha: 0.2),
-        suffixText: widget.unit,
-        suffixStyle: TextStyle(fontSize: 11 * scale, color: Colors.white70),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: 6 * scale,
-          vertical: 10 * scale,
+    return Row(
+      children: [
+        _RepeatStepButton(
+          icon: Icons.remove,
+          tooltip: 'Decrease',
+          enabled: widget.value > widget.min,
+          onStep: () => _step(-1),
+          onRelease: widget.onCommit,
         ),
-        enabledBorder: border(Colors.white.withValues(alpha: 0.12), 1),
-        focusedBorder: border(Colors.greenAccent, 1.4),
-      ),
-      onChanged: (text) {
-        final parsed = int.tryParse(text);
-        if (parsed != null) {
-          widget.onChanged(parsed.clamp(widget.min, widget.max));
+        const SizedBox(width: 6),
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            focusNode: _focus,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(3),
+            ],
+            cursorColor: Colors.greenAccent,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: Colors.black.withValues(alpha: 0.25),
+              suffixText: widget.unit,
+              suffixStyle: const TextStyle(
+                fontSize: 10.5,
+                color: Colors.white70,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 8,
+              ),
+              enabledBorder: border(Colors.white.withValues(alpha: 0.15), 1),
+              focusedBorder: border(Colors.greenAccent, 1.6),
+            ),
+            onChanged: (text) {
+              final parsed = int.tryParse(text);
+              if (parsed != null) {
+                widget.onChanged(parsed.clamp(widget.min, widget.max).toInt());
+              }
+            },
+            onSubmitted: (_) => _focus.unfocus(),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _RepeatStepButton(
+          icon: Icons.add,
+          tooltip: 'Increase',
+          enabled: widget.value < widget.max,
+          onStep: () => _step(1),
+          onRelease: widget.onCommit,
+        ),
+      ],
+    );
+  }
+}
+
+/// Small circular +/- button: steps once on press, then repeats while held.
+class _RepeatStepButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onStep;
+  final VoidCallback onRelease;
+
+  const _RepeatStepButton({
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onStep,
+    required this.onRelease,
+  });
+
+  @override
+  State<_RepeatStepButton> createState() => _RepeatStepButtonState();
+}
+
+class _RepeatStepButtonState extends State<_RepeatStepButton> {
+  Timer? _delay;
+  Timer? _repeat;
+  bool _pressed = false;
+
+  void _start() {
+    if (!widget.enabled) return;
+    setState(() => _pressed = true);
+    HapticFeedback.selectionClick();
+    widget.onStep();
+    _delay = Timer(const Duration(milliseconds: 400), () {
+      _repeat = Timer.periodic(const Duration(milliseconds: 70), (_) {
+        if (!widget.enabled) {
+          _stop();
+          return;
         }
-      },
-      onSubmitted: (_) => _focus.unfocus(),
+        widget.onStep();
+      });
+    });
+  }
+
+  void _stop() {
+    final wasActive = _pressed;
+    _delay?.cancel();
+    _repeat?.cancel();
+    _delay = null;
+    _repeat = null;
+    if (mounted && _pressed) setState(() => _pressed = false);
+    if (wasActive) widget.onRelease();
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: Listener(
+        onPointerDown: (_) => _start(),
+        onPointerUp: (_) => _stop(),
+        onPointerCancel: (_) => _stop(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(
+              alpha: !widget.enabled ? 0.04 : (_pressed ? 0.22 : 0.1),
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: widget.enabled ? 0.3 : 0.1),
+            ),
+          ),
+          child: Icon(
+            widget.icon,
+            size: 18,
+            color: widget.enabled ? Colors.white : Colors.white30,
+          ),
+        ),
+      ),
     );
   }
 }
