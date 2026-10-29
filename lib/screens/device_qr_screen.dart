@@ -5,6 +5,7 @@
 // and stick it on the device enclosure.
 
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -27,8 +28,6 @@ class DeviceQrScreen extends StatefulWidget {
 }
 
 class _DeviceQrScreenState extends State<DeviceQrScreen> {
-  static const _teal = Color(0xFF2E9E9E);
-
   late final TextEditingController _idCtrl;
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _bleCtrl = TextEditingController();
@@ -67,7 +66,7 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
         prefixIcon: Icon(icon),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
         filled: true,
-        fillColor: Colors.grey.shade50,
+        fillColor: AppPalette.of(context).surface,
       );
 
   @override
@@ -84,13 +83,16 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: AppPalette.of(context).ink,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
-                    const Text(
+                    Text(
                       'Device QR Code',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
                       ),
@@ -102,8 +104,8 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: AppPalette.of(context).surface,
                     borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(40),
                       topRight: Radius.circular(40),
@@ -117,9 +119,11 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppPalette.of(context).surface,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(
+                              color: AppPalette.of(context).border,
+                            ),
                           ),
                           child:
                               payload == null
@@ -131,7 +135,7 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                                         'Enter a valid Device ID\n(letters, numbers, - or _)',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          color: Colors.grey.shade600,
+                                          color: AppPalette.of(context).muted,
                                         ),
                                       ),
                                     ),
@@ -197,14 +201,14 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                               backgroundColor: WidgetStateProperty.resolveWith(
                                 (st) =>
                                     st.contains(WidgetState.selected)
-                                        ? _teal
-                                        : Colors.white,
+                                        ? AppPalette.of(context).accent
+                                        : AppPalette.of(context).surface,
                               ),
                               foregroundColor: WidgetStateProperty.resolveWith(
                                 (st) =>
                                     st.contains(WidgetState.selected)
-                                        ? Colors.white
-                                        : _teal,
+                                        ? AppPalette.of(context).onAccent
+                                        : AppPalette.of(context).accent,
                               ),
                             ),
                           ),
@@ -240,8 +244,10 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                             icon: const Icon(Icons.copy),
                             label: const Text('Copy QR data'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _teal,
-                              side: const BorderSide(color: _teal),
+                              foregroundColor: AppPalette.of(context).accent,
+                              side: BorderSide(
+                                color: AppPalette.of(context).accent,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(26),
                               ),

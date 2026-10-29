@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../widgets/app_ui.dart';
 
@@ -18,9 +19,13 @@ class HelpScreen extends StatelessWidget {
         title: 'Help & user guide',
         subtitle: 'Setup, using the app and fixing problems',
         bottom: const _HelpTabs(),
-        child: const TabBarView(
-          physics: BouncingScrollPhysics(),
-          children: [_DeviceGuide(), _AppGuide(), _TroubleshootingGuide()],
+        child: TabBarView(
+          physics: const BouncingScrollPhysics(),
+          children: [
+            const _DeviceGuide(),
+            const _AppGuide(),
+            const _TroubleshootingGuide(),
+          ],
         ),
       ),
     );
@@ -38,12 +43,14 @@ class _HelpTabs extends StatelessWidget {
       splashFactory: NoSplash.splashFactory,
       overlayColor: WidgetStateProperty.all(Colors.transparent),
       indicator: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: AppPalette.of(context).accent.withValues(alpha: 0.7),
+        ),
       ),
-      labelColor: Colors.greenAccent,
-      unselectedLabelColor: Colors.white70,
+      labelColor: AppPalette.of(context).accent,
+      unselectedLabelColor: AppPalette.of(context).muted,
       labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
       unselectedLabelStyle: const TextStyle(
         fontWeight: FontWeight.w500,
@@ -381,18 +388,18 @@ class _InfoList extends StatelessWidget {
                   children: [
                     Text(
                       items[i].title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       items[i].body,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white70,
+                        color: AppPalette.of(context).muted,
                         height: 1.4,
                       ),
                     ),
@@ -435,15 +442,15 @@ class _StepList extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppUi.teal,
-                    border: Border.all(color: Colors.white30),
+                    color: AppPalette.of(context).accent,
+                    border: Border.all(color: AppPalette.of(context).muted),
                   ),
                   child: Text(
                     '${i + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   ),
                 ),
@@ -454,18 +461,18 @@ class _StepList extends StatelessWidget {
                     children: [
                       Text(
                         steps[i].title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         steps[i].body,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white70,
+                          color: AppPalette.of(context).muted,
                           height: 1.4,
                         ),
                       ),
@@ -491,14 +498,14 @@ class _Bullet extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Colors.greenAccent, size: 18),
+        Icon(icon, color: AppPalette.of(context).accent, size: 18),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Colors.white70,
+              color: AppPalette.of(context).muted,
               height: 1.4,
             ),
           ),
@@ -521,26 +528,26 @@ class _Faq extends StatelessWidget {
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 14),
-        iconColor: Colors.greenAccent,
-        collapsedIconColor: Colors.white70,
+        iconColor: AppPalette.of(context).accent,
+        collapsedIconColor: AppPalette.of(context).muted,
         shape: const Border(),
         collapsedShape: const Border(),
         expandedAlignment: Alignment.centerLeft,
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         title: Text(
           question,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: AppPalette.of(context).ink,
           ),
         ),
         children: [
           Text(
             answer,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Colors.white70,
+              color: AppPalette.of(context).muted,
               height: 1.45,
             ),
           ),

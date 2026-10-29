@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/sensor_provider.dart';
@@ -11,15 +12,6 @@ import '../widgets/gradient_background.dart';
 import '../widgets/moisture_gauge.dart';
 import '../widgets/sensor_card.dart';
 import '../widgets/shimmer.dart';
-
-class TealPalette {
-  static const Color deep = Color(0xFF0B3B3F);
-  static const Color medium = Color(0xFF1E6A6F);
-  static const Color vibrant = Color(0xFF2E9E9E);
-  static const Color light = Color(0xFF4FD1C5);
-  static const Color mist = Color(0xFF81E6D9);
-  static const Color pale = Color(0xFFB2F5EA);
-}
 
 class DashboardScreen extends StatefulWidget {
   final User user;
@@ -176,7 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 14),
 
         // Soil moisture sensors (3 cards in a row)
-        _sectionTitle('Soil Moisture Sensors'),
+        _sectionTitle(context, 'Soil Moisture Sensors'),
         const SizedBox(height: 8),
         _SkeletonSlot(
           loading: loading,
@@ -221,7 +213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 14),
 
         // Humidity + temperature in ONE container
-        _sectionTitle('Ambient Conditions'),
+        _sectionTitle(context, 'Ambient Conditions'),
         const SizedBox(height: 8),
         _SkeletonSlot(
           loading: loading,
@@ -242,13 +234,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 /// Section title. Always real: it is static, so it never needs a placeholder.
-Widget _sectionTitle(String title) {
+Widget _sectionTitle(BuildContext context, String title) {
   return Text(
     title,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 17,
       fontWeight: FontWeight.w700,
-      color: Colors.white,
+      color: AppPalette.of(context).ink,
       letterSpacing: 0.3,
     ),
   );
@@ -369,7 +361,7 @@ class _SensorRowSkeleton extends StatelessWidget {
           children: [
             for (int i = 0; i < 3; i++) ...[
               if (i > 0) const SizedBox(width: 8),
-              const Expanded(child: _SensorPanelSkeleton()),
+              Expanded(child: const _SensorPanelSkeleton()),
             ],
           ],
         ),
@@ -428,13 +420,13 @@ class _AmbientSkeleton extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 15),
             child: Row(
               children: [
-                const Expanded(child: _AmbientHalfSkeleton()),
+                Expanded(child: const _AmbientHalfSkeleton()),
                 Container(
                   width: 1,
                   margin: const EdgeInsets.symmetric(horizontal: 14),
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: AppPalette.of(context).ink.withValues(alpha: 0.12),
                 ),
-                const Expanded(child: _AmbientHalfSkeleton()),
+                Expanded(child: const _AmbientHalfSkeleton()),
               ],
             ),
           ),

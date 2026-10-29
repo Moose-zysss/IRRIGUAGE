@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -172,7 +173,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             : p.loading
             ? 'Loading the latest reading…'
             : 'No readings yet. The first one appears 10 minutes after the gateway connects.',
-        style: const TextStyle(color: Colors.white70),
+        style: TextStyle(color: AppPalette.of(context).muted),
       );
     } else {
       final status = HistoryStyle.status(latest.averageMoisture);
@@ -186,16 +187,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Soil moisture',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      style: TextStyle(
+                        color: AppPalette.of(context).muted,
+                        fontSize: 13,
+                      ),
                     ),
                     Row(
                       children: [
                         Text(
                           '${latest.averageMoisture.round()}%',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: AppPalette.of(context).ink,
                             fontSize: 36,
                             fontWeight: FontWeight.w700,
                             height: 1.1,
@@ -235,7 +239,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     latest.humidity == null
                         ? '—'
                         : '${latest.humidity!.round()}%',
-                    HistoryStyle.humidity,
+                    HistoryStyle.humidity(context),
                   ),
                   const SizedBox(height: 4),
                   _miniStat(
@@ -253,7 +257,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Text(
             'Updated ${HistoryStyle.ago(age)}, average to ${DateFormat('h:mm a').format(latest.timestamp)}.'
             '${latest.pumpActive ? ' Pump was on.' : ''}',
-            style: HistoryStyle.caption,
+            style: HistoryStyle.caption(context),
           ),
           // Offline explains missing data better than "check the gateway".
           if (p.isStale && !p.fromCache)
@@ -279,7 +283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     return Container(
-      decoration: HistoryStyle.panel(),
+      decoration: HistoryStyle.panel(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -287,33 +291,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: content,
           ),
-          const Divider(color: Colors.white24, height: 1),
+          Divider(color: AppPalette.of(context).muted, height: 1),
           // Clear, labelled entry to the list of readings (replaces the bell,
           // which looked like a notifications button).
           Material(
             type: MaterialType.transparency,
             child: InkWell(
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(20),
-              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
               onTap: _openReadings,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
-                    Icon(Icons.list_alt, color: Colors.white, size: 18),
+                    Icon(
+                      Icons.list_alt,
+                      color: AppPalette.of(context).ink,
+                      size: 18,
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Readings',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    Icon(Icons.chevron_right, color: Colors.white70, size: 20),
+                    Icon(
+                      Icons.chevron_right,
+                      color: AppPalette.of(context).muted,
+                      size: 20,
+                    ),
                   ],
                 ),
               ),
@@ -332,7 +342,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
+          style: TextStyle(color: AppPalette.of(context).muted, fontSize: 12),
         ),
         const SizedBox(width: 6),
         Text(
@@ -357,7 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       behavior: HitTestBehavior.translucent,
       onTap: () => setState(() => _showStats = !_showStats),
       child: Container(
-        decoration: HistoryStyle.panel(),
+        decoration: HistoryStyle.panel(context),
         padding: const EdgeInsets.fromLTRB(10, 8, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,13 +388,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         period.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: HistoryStyle.title,
+                        style: HistoryStyle.title(context),
                       ),
                       Text(
                         period.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: HistoryStyle.caption,
+                        style: HistoryStyle.caption(context),
                       ),
                     ],
                   ),
@@ -450,7 +460,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xF2102A22),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white24),
+                              border: Border.all(
+                                color: AppPalette.of(context).muted,
+                              ),
                               boxShadow: const [
                                 BoxShadow(
                                   color: Colors.black54,
@@ -487,12 +499,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(
                     _showStats ? 'Hide details' : 'Tap for details',
-                    style: HistoryStyle.note,
+                    style: HistoryStyle.note(context),
                   ),
                   Icon(
                     _showStats ? Icons.expand_less : Icons.expand_more,
                     size: 16,
-                    color: Colors.white54,
+                    color: AppPalette.of(context).muted,
                   ),
                 ],
               ),
@@ -513,8 +525,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       iconSize: 22,
       tooltip: tooltip,
       onPressed: onTap,
-      color: Colors.white,
-      disabledColor: Colors.white24,
+      color: AppPalette.of(context).ink,
+      disabledColor: AppPalette.of(context).muted,
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
@@ -531,7 +543,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     };
     return PopupMenuButton<ChartRange>(
       tooltip: 'Chart range',
-      color: const Color(0xFF0F3D3D),
+      color: AppPalette.of(context).surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       onSelected: _setRange,
       itemBuilder:
@@ -545,16 +557,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       width: 22,
                       child:
                           r == _range
-                              ? const Icon(
+                              ? Icon(
                                 Icons.check,
                                 size: 16,
-                                color: Colors.white,
+                                color: AppPalette.of(context).ink,
                               )
                               : null,
                     ),
                     Text(
                       labels[r]!,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: TextStyle(
+                        color: AppPalette.of(context).ink,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -563,7 +578,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: AppPalette.of(context).surface.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -571,13 +586,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             Text(
               labels[_range]!,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: AppPalette.of(context).ink,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const Icon(Icons.arrow_drop_down, size: 20, color: Colors.white70),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 20,
+              color: AppPalette.of(context).muted,
+            ),
           ],
         ),
       ),
@@ -593,13 +612,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       children: [
         _seriesToggle(
           'Moisture',
-          HistoryStyle.moisture,
+          HistoryStyle.moisture(context),
           _showMoisture,
           () => _toggle(_Series.moisture),
         ),
         _seriesToggle(
           'Humidity',
-          HistoryStyle.humidity,
+          HistoryStyle.humidity(context),
           _showHumidity,
           () => _toggle(_Series.humidity),
         ),
@@ -609,8 +628,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
           _showTemperature,
           () => _toggle(_Series.temperature),
         ),
-        _legendBox(HistoryStyle.pump.withValues(alpha: 0.45), 'Pump on'),
-        _legendBox(Colors.greenAccent.withValues(alpha: 0.25), 'Ideal'),
+        _legendBox(
+          HistoryStyle.pump(context).withValues(alpha: 0.45),
+          'Pump on',
+        ),
+        _legendBox(
+          AppPalette.of(context).accent.withValues(alpha: 0.25),
+          'Ideal',
+        ),
       ],
     );
   }
@@ -632,7 +657,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 width: 14,
                 height: 3,
                 decoration: BoxDecoration(
-                  color: on ? color : Colors.white30,
+                  color: on ? color : AppPalette.of(context).muted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -640,11 +665,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  color: on ? Colors.white : Colors.white38,
+                  color:
+                      on
+                          ? AppPalette.of(context).ink
+                          : AppPalette.of(context).muted,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   decoration: on ? null : TextDecoration.lineThrough,
-                  decorationColor: Colors.white38,
+                  decorationColor: AppPalette.of(context).muted,
                 ),
               ),
             ],
@@ -670,7 +698,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+          style: TextStyle(color: AppPalette.of(context).muted, fontSize: 11.5),
         ),
       ],
     ),
@@ -707,15 +735,15 @@ class _ChartPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Could not load this period.',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppPalette.of(context).muted),
                 ),
                 TextButton(
                   onPressed: st.retry,
-                  child: const Text(
+                  child: Text(
                     'Try again',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppPalette.of(context).ink),
                   ),
                 ),
               ],
@@ -723,13 +751,13 @@ class _ChartPage extends StatelessWidget {
           );
         }
         if (st.loading) {
-          return const Center(
+          return Center(
             child: SizedBox(
               width: 28,
               height: 28,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: Colors.white70,
+                color: AppPalette.of(context).muted,
               ),
             ),
           );
@@ -740,14 +768,14 @@ class _ChartPage extends StatelessWidget {
             child: Text(
               period.isCurrent ? 'No readings yet.' : 'No readings saved.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
+              style: TextStyle(color: AppPalette.of(context).muted),
             ),
           );
         }
         return Semantics(
           label:
               'Soil moisture, humidity and temperature chart for ${period.title}, ${period.subtitle}',
-          child: _buildChart(buckets, threshold),
+          child: _buildChart(context, buckets, threshold),
         );
       },
     );
@@ -755,7 +783,11 @@ class _ChartPage extends StatelessWidget {
 
   /// X axis = minutes since the start of the period, so every day, week and
   /// month starts at the left edge and runs to the right.
-  Widget _buildChart(List<ChartBucket> buckets, double threshold) {
+  Widget _buildChart(
+    BuildContext context,
+    List<ChartBucket> buckets,
+    double threshold,
+  ) {
     final now = DateTime.now();
     final maxX = period.spanMinutes;
     final gapMin = period.joinGap.inMinutes.toDouble();
@@ -831,7 +863,7 @@ class _ChartPage extends StatelessWidget {
                 radius: 3,
                 color: color,
                 strokeWidth: 1.5,
-                strokeColor: Colors.white,
+                strokeColor: AppPalette.of(context).ink,
               ),
         ),
       );
@@ -851,7 +883,7 @@ class _ChartPage extends StatelessWidget {
             VerticalRangeAnnotation(
               x1: bs,
               x2: be!,
-              color: HistoryStyle.pump.withValues(alpha: 0.28),
+              color: HistoryStyle.pump(context).withValues(alpha: 0.28),
             ),
           );
         }
@@ -864,7 +896,7 @@ class _ChartPage extends StatelessWidget {
         VerticalRangeAnnotation(
           x1: bs,
           x2: be!,
-          color: HistoryStyle.pump.withValues(alpha: 0.28),
+          color: HistoryStyle.pump(context).withValues(alpha: 0.28),
         ),
       );
     }
@@ -873,12 +905,18 @@ class _ChartPage extends StatelessWidget {
     final kinds = <_Series>[]; // parallel to `bars`
     if (showMoisture) {
       bars.add(
-        line(spotsFor((b) => b.moisture), HistoryStyle.moisture, fill: true),
+        line(
+          spotsFor((b) => b.moisture),
+          HistoryStyle.moisture(context),
+          fill: true,
+        ),
       );
       kinds.add(_Series.moisture);
     }
     if (showHumidity) {
-      bars.add(line(spotsFor((b) => b.humidity), HistoryStyle.humidity));
+      bars.add(
+        line(spotsFor((b) => b.humidity), HistoryStyle.humidity(context)),
+      );
       kinds.add(_Series.humidity);
     }
     // Temperature (°C) shares the 0-100 axis; indoor / greenhouse readings
@@ -910,7 +948,7 @@ class _ChartPage extends StatelessWidget {
             HorizontalRangeAnnotation(
               y1: HistoryStyle.dryBelow,
               y2: HistoryStyle.wetFrom,
-              color: Colors.greenAccent.withValues(alpha: 0.08),
+              color: AppPalette.of(context).accent.withValues(alpha: 0.08),
             ),
           ],
           verticalRangeAnnotations: bands,
@@ -939,7 +977,7 @@ class _ChartPage extends StatelessWidget {
             if (period.isCurrent)
               VerticalLine(
                 x: xOf(now).clamp(0, maxX).toDouble(),
-                color: Colors.white54,
+                color: AppPalette.of(context).muted,
                 strokeWidth: 1,
                 dashArray: [4, 4],
               ),
@@ -952,22 +990,18 @@ class _ChartPage extends StatelessWidget {
           verticalInterval: period.tickMinutes,
           getDrawingHorizontalLine:
               (v) => FlLine(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppPalette.of(context).ink.withValues(alpha: 0.15),
                 strokeWidth: 0.5,
               ),
           getDrawingVerticalLine:
               (v) => FlLine(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppPalette.of(context).ink.withValues(alpha: 0.15),
                 strokeWidth: 0.5,
               ),
         ),
         titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
+          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -976,7 +1010,10 @@ class _ChartPage extends StatelessWidget {
               getTitlesWidget:
                   (v, meta) => Text(
                     '${v.toInt()}%',
-                    style: const TextStyle(color: Colors.white70, fontSize: 9),
+                    style: TextStyle(
+                      color: AppPalette.of(context).muted,
+                      fontSize: 9,
+                    ),
                   ),
             ),
           ),
@@ -992,7 +1029,10 @@ class _ChartPage extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     tickLabel(t),
-                    style: const TextStyle(color: Colors.white70, fontSize: 9),
+                    style: TextStyle(
+                      color: AppPalette.of(context).muted,
+                      fontSize: 9,
+                    ),
                   ),
                 );
               },
@@ -1003,7 +1043,7 @@ class _ChartPage extends StatelessWidget {
         lineTouchData: LineTouchData(
           touchSpotThreshold: 24,
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => Colors.white.withValues(alpha: 0.92),
+            getTooltipColor: (_) => AppPalette.of(context).surface,
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             getTooltipItems: (spots) {
@@ -1033,8 +1073,8 @@ class _ChartPage extends StatelessWidget {
                 };
                 return LineTooltipItem(
                   '$head$body',
-                  const TextStyle(
-                    color: Color(0xFF1A3A3A),
+                  TextStyle(
+                    color: AppPalette.of(context).ink,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
@@ -1061,10 +1101,10 @@ class _StatsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = state.records;
     if (state.loading) {
-      return const Text('Calculating…', style: HistoryStyle.note);
+      return Text('Calculating…', style: HistoryStyle.note(context));
     }
     if (r.isEmpty) {
-      return const Text('No data to summarise.', style: HistoryStyle.note);
+      return Text('No data to summarise.', style: HistoryStyle.note(context));
     }
 
     final now = DateTime.now();
@@ -1111,7 +1151,7 @@ class _StatsSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: HistoryStyle.label),
+              Text(label, style: HistoryStyle.label(context)),
               const SizedBox(height: 1),
               Text(
                 value,
@@ -1119,15 +1159,15 @@ class _StatsSection extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style:
                     color == null
-                        ? HistoryStyle.value
-                        : HistoryStyle.value.copyWith(color: color),
+                        ? HistoryStyle.value(context)
+                        : HistoryStyle.value(context).copyWith(color: color),
               ),
               if (note != null)
                 Text(
                   note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: HistoryStyle.note,
+                  style: HistoryStyle.note(context),
                 ),
             ],
           ),
@@ -1156,7 +1196,7 @@ class _StatsSection extends StatelessWidget {
               pump == 0
                   ? 'Never turned on'
                   : (pump == 1 ? 'time turned on' : 'times turned on'),
-              color: pump == 0 ? null : HistoryStyle.pump,
+              color: pump == 0 ? null : HistoryStyle.pump(context),
             ),
           ],
         ),

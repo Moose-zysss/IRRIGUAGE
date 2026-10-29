@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../widgets/gradient_background.dart';
 import 'main_navigation_screen.dart';
@@ -98,14 +99,18 @@ class _SplashScreenState extends State<SplashScreen>
                       padding: EdgeInsets.all(16 * scale),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: AppPalette.of(
+                          context,
+                        ).ink.withValues(alpha: 0.1),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppPalette.of(
+                            context,
+                          ).ink.withValues(alpha: 0.2),
                           width: 2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
+                            color: AppPalette.of(context).surface,
                             blurRadius: 30,
                             offset: const Offset(0, 10),
                           ),
@@ -118,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen>
                             (_, __, ___) => Icon(
                               Icons.water_drop,
                               size: 70 * scale,
-                              color: Colors.white,
+                              color: AppPalette.of(context).ink,
                             ),
                       ),
                     ),
@@ -129,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
                       style: TextStyle(
                         fontSize: 42 * scale,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                         fontFamily: 'Poppins',
                       ),
                     ),
@@ -139,7 +144,9 @@ class _SplashScreenState extends State<SplashScreen>
                       'Smart Irrigation System',
                       style: TextStyle(
                         fontSize: 16 * scale,
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: AppPalette.of(
+                          context,
+                        ).ink.withValues(alpha: 0.7),
                         fontFamily: 'Poppins',
                       ),
                     ),
@@ -161,10 +168,12 @@ class _SplashScreenState extends State<SplashScreen>
                       child: LinearProgressIndicator(
                         value: _progress,
                         minHeight: 5,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Colors.tealAccent,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppPalette.of(context).accent,
                         ),
-                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        backgroundColor: AppPalette.of(
+                          context,
+                        ).surface.withValues(alpha: 0.2),
                       ),
                     ),
                   ),
@@ -175,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
                     _statusMessage,
                     style: TextStyle(
                       fontSize: 14 * scale,
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: AppPalette.of(context).ink.withValues(alpha: 0.8),
                       fontFamily: 'Poppins',
                     ),
                     textAlign: TextAlign.center,

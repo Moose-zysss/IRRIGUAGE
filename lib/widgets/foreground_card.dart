@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class ForegroundCard extends StatefulWidget {
   final Widget child;
@@ -46,33 +47,20 @@ class _ForegroundCardState extends State<ForegroundCard>
             maxHeight: MediaQuery.of(context).size.height * 0.75,
           ),
           child: Card(
-            elevation: 16,
+            elevation: 0,
             shadowColor: Colors.black45,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(48),
-                topRight: Radius.circular(32),
-                bottomLeft: Radius.circular(32),
-                bottomRight: Radius.circular(48),
-              ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Container(
               width: double.infinity,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(48),
-                  topRight: Radius.circular(32),
-                  bottomLeft: Radius.circular(32),
-                  bottomRight: Radius.circular(48),
-                ),
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).surface,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 32,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 28, vertical: 32),
                 child: widget.child,
               ),
             ),

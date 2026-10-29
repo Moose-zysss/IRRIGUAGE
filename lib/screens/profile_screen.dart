@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/history_provider.dart';
@@ -184,11 +185,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white24, width: 2),
+            border: Border.all(color: AppPalette.of(context).muted, width: 2),
           ),
           child: CircleAvatar(
             radius: 52,
-            backgroundColor: Colors.white.withValues(alpha: 0.2),
+            backgroundColor: AppPalette.of(
+              context,
+            ).surface.withValues(alpha: 0.2),
             backgroundImage:
                 hasPhoto ? CachedNetworkImageProvider(photo) : null,
             child:
@@ -196,10 +199,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ? null
                     : Text(
                       _initial,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
           ),
@@ -210,17 +213,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: AppPalette.of(context).ink,
           ),
         ),
         if (_user.email != null && _user.email!.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             _user.email!,
-            style: const TextStyle(fontSize: 13, color: Colors.white70),
+            style: TextStyle(fontSize: 13, color: AppPalette.of(context).muted),
           ),
         ],
         const SizedBox(height: 14),
@@ -229,8 +232,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: const Icon(Icons.edit_outlined, size: 16),
           label: const Text('Edit name'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Colors.white38),
+            foregroundColor: AppPalette.of(context).ink,
+            side: BorderSide(color: AppPalette.of(context).muted),
             shape: const StadiumBorder(),
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -265,14 +268,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'Email status',
-                    style: TextStyle(fontSize: 13, color: Colors.white70),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppPalette.of(context).muted,
+                    ),
                   ),
                   const Spacer(),
                   _StatusChip(
                     label: verified ? 'Verified' : 'Not verified',
-                    color: verified ? Colors.greenAccent : Colors.orangeAccent,
+                    color:
+                        verified
+                            ? AppPalette.of(context).accent
+                            : Colors.orangeAccent,
                   ),
                 ],
               ),
@@ -289,9 +298,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                          : const Text(
+                          : Text(
                             'Send verification email',
-                            style: TextStyle(color: Colors.greenAccent),
+                            style: TextStyle(
+                              color: AppPalette.of(context).accent,
+                            ),
                           ),
                 ),
               ),
@@ -346,19 +357,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               shadowColor: Colors.transparent,
               side: BorderSide.none,
               shape: const StadiumBorder(),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.normal,
-              ),
+              textStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.normal),
             ),
             child: const Text('Sign out'),
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Signing out doesn’t change your device settings.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: Colors.white54),
+          style: TextStyle(fontSize: 12, color: AppPalette.of(context).muted),
         ),
       ],
     );
@@ -473,11 +481,14 @@ class _EditNameDialogState extends State<_EditNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppUi.surface,
-      shape: AppDialog.shape,
-      title: const Text(
+      backgroundColor: AppPalette.of(context).surface,
+      shape: AppDialog.shape(context),
+      title: Text(
         'Edit name',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: AppPalette.of(context).ink,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       content: TextField(
         controller: _controller,
@@ -486,9 +497,9 @@ class _EditNameDialogState extends State<_EditNameDialog> {
         maxLength: 40,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.done,
-        cursorColor: Colors.greenAccent,
-        style: const TextStyle(color: Colors.white),
-        decoration: AppUi.inputDecoration('Name').copyWith(
+        cursorColor: AppPalette.of(context).accent,
+        style: TextStyle(color: AppPalette.of(context).ink),
+        decoration: AppUi.inputDecoration(context, 'Name').copyWith(
           errorText: _error,
           errorStyle: const TextStyle(color: Colors.orangeAccent),
         ),
@@ -497,23 +508,26 @@ class _EditNameDialogState extends State<_EditNameDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+          child: Text(
+            'Cancel',
+            style: TextStyle(color: AppPalette.of(context).muted),
+          ),
         ),
         ElevatedButton(
           onPressed: _saving ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppUi.teal,
-            foregroundColor: Colors.white,
+            backgroundColor: AppPalette.of(context).accent,
+            foregroundColor: AppPalette.of(context).onAccent,
             shape: const StadiumBorder(),
           ),
           child:
               _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   )
                   : const Text('Save'),
@@ -610,11 +624,12 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       controller: controller,
       obscureText: _obscure,
       enabled: !_saving,
-      cursorColor: Colors.greenAccent,
-      style: const TextStyle(color: Colors.white),
+      cursorColor: AppPalette.of(context).accent,
+      style: TextStyle(color: AppPalette.of(context).ink),
       textInputAction: last ? TextInputAction.done : TextInputAction.next,
       onSubmitted: last ? (_) => _submit() : null,
       decoration: AppUi.inputDecoration(
+        context,
         label,
         suffixIcon: IconButton(
           tooltip: _obscure ? 'Show passwords' : 'Hide passwords',
@@ -622,7 +637,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             _obscure
                 ? Icons.visibility_outlined
                 : Icons.visibility_off_outlined,
-            color: Colors.white60,
+            color: AppPalette.of(context).muted,
             size: 20,
           ),
           onPressed: () => setState(() => _obscure = !_obscure),
@@ -634,12 +649,15 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppUi.surface,
-      shape: AppDialog.shape,
+      backgroundColor: AppPalette.of(context).surface,
+      shape: AppDialog.shape(context),
       scrollable: true,
-      title: const Text(
+      title: Text(
         'Change password',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: AppPalette.of(context).ink,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -654,19 +672,12 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: Colors.orangeAccent,
-                  size: 18,
-                ),
+                Icon(Icons.error_outline, color: Colors.orangeAccent, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _error!,
-                    style: const TextStyle(
-                      color: Colors.orangeAccent,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.orangeAccent, fontSize: 13),
                   ),
                 ),
               ],
@@ -677,23 +688,26 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+          child: Text(
+            'Cancel',
+            style: TextStyle(color: AppPalette.of(context).muted),
+          ),
         ),
         ElevatedButton(
           onPressed: _saving ? null : _submit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppUi.teal,
-            foregroundColor: Colors.white,
+            backgroundColor: AppPalette.of(context).accent,
+            foregroundColor: AppPalette.of(context).onAccent,
             shape: const StadiumBorder(),
           ),
           child:
               _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   )
                   : const Text('Update'),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class PumpStatusCard extends StatelessWidget {
   final int pumpNumber;
@@ -13,25 +14,7 @@ class PumpStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.teal, Color(0xFF000000)], // consistent teal gradient
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppPalette.of(context).panel,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
@@ -46,23 +29,26 @@ class PumpStatusCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isActive
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : Colors.white.withValues(alpha: 0.1),
+                            ? AppPalette.of(context).ink.withValues(alpha: 0.2)
+                            : AppPalette.of(context).ink.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     Icons.water_drop,
-                    color: isActive ? Colors.white : Colors.white70,
+                    color:
+                        isActive
+                            ? AppPalette.of(context).ink
+                            : AppPalette.of(context).muted,
                     size: 18,
                   ),
                 ),
                 Flexible(
                   child: Text(
                     'Pump $pumpNumber',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: Colors.white70,
+                      color: AppPalette.of(context).muted,
                     ),
                     overflow: TextOverflow.ellipsis,
                     softWrap: false,
@@ -76,15 +62,12 @@ class PumpStatusCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color:
                         isActive
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : Colors.white.withValues(alpha: 0.1),
+                            ? AppPalette.of(context).ink.withValues(alpha: 0.2)
+                            : AppPalette.of(context).ink.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -92,7 +75,10 @@ class PumpStatusCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w500,
-                      color: isActive ? Colors.white : Colors.white70,
+                      color:
+                          isActive
+                              ? AppPalette.of(context).ink
+                              : AppPalette.of(context).muted,
                     ),
                   ),
                 ),
@@ -103,12 +89,17 @@ class PumpStatusCard extends StatelessWidget {
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isActive ? Colors.white : Colors.white38,
+                    color:
+                        isActive
+                            ? AppPalette.of(context).ink
+                            : AppPalette.of(context).muted,
                     boxShadow:
                         isActive
                             ? [
                               BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.5),
+                                color: AppPalette.of(
+                                  context,
+                                ).ink.withValues(alpha: 0.5),
                                 blurRadius: 4,
                                 spreadRadius: 1,
                               ),

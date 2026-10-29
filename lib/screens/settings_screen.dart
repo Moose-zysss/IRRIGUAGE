@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_info.dart';
 import '../providers/connection_service.dart';
 import '../widgets/app_header.dart';
+import '../widgets/appearance_picker.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/connection_actions.dart';
 import '../widgets/connection_screen.dart';
@@ -64,6 +66,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return 'User';
   }
 
+  /// Hides the middle of a Device ID, e.g. IRR-12345 -> IRR-***45.
+  /// Short IDs keep fewer characters so something is always hidden.
+  String _maskDeviceId(String id) {
+    final n = id.length;
+    if (n <= 3) return n <= 1 ? id : '${id[0]}${'*' * (n - 1)}';
+    final head = n >= 8 ? 4 : 2;
+    final tail = n >= 8 ? 2 : 1;
+    final hidden = n - head - tail;
+    return '${id.substring(0, head)}${'*' * hidden}${id.substring(n - tail)}';
+  }
+
   void _push(Widget page) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
@@ -89,6 +102,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 24),
             const AppSectionLabel('Device'),
             _buildDeviceCard(),
+            const SizedBox(height: 24),
+            AppSectionLabel('Appearance'),
+            _buildAppearanceCard(),
             const SizedBox(height: 24),
             const AppSectionLabel('Preferences'),
             _buildPreferencesCard(),
@@ -140,16 +156,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 CircleAvatar(
                   radius: 28,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  backgroundColor: AppPalette.of(
+                    context,
+                  ).surface.withValues(alpha: 0.2),
                   backgroundImage: hasPhoto ? NetworkImage(photo) : null,
                   child:
                       hasPhoto
                           ? null
                           : Text(
                             _getInitials(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 24,
-                              color: Colors.white,
+                              color: AppPalette.of(context).ink,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -163,10 +181,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _getDisplayName(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 17,
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -174,24 +192,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         widget.user.email ?? 'No email',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white70,
+                          color: AppPalette.of(context).muted,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Manage account',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.greenAccent,
+                          color: AppPalette.of(context).accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Colors.white70),
+                Icon(Icons.chevron_right, color: AppPalette.of(context).muted),
               ],
             ),
           ),
@@ -211,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final deviceId = service.connectedDeviceId;
         final method = service.connectionMethod;
         final statusColor =
-            isConnected ? Colors.greenAccent : Colors.orangeAccent;
+            isConnected ? AppPalette.of(context).accent : Colors.orangeAccent;
 
         return AppGlassCard(
           child: Column(
@@ -244,10 +262,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Text(
                           isConnected ? 'Connected' : 'Not connected',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: AppPalette.of(context).ink,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -255,9 +273,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           isConnected
                               ? 'You can see readings and change settings.'
                               : 'Connect your device to see readings and change settings.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white70,
+                            color: AppPalette.of(context).muted,
                             height: 1.3,
                           ),
                         ),
@@ -271,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const AppDivider(),
                 AppInfoRow(
                   label: 'Device ID',
-                  value: deviceId.isEmpty ? 'Unknown' : deviceId,
+                  value: deviceId.isEmpty ? 'Unknown' : _maskDeviceId(deviceId),
                 ),
                 AppInfoRow(
                   label: 'Connection',
@@ -286,8 +304,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.link_off_rounded, size: 18),
                     label: const Text('Disconnect'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
+                      foregroundColor: AppPalette.of(context).ink,
+                      side: BorderSide(color: AppPalette.of(context).muted),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -302,8 +320,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.settings_ethernet, size: 18),
                     label: const Text('Connect device'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepOrange,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppPalette.of(context).accent,
+                      foregroundColor: AppPalette.of(context).onAccent,
                       shape: const StadiumBorder(),
                       textStyle: const TextStyle(fontWeight: FontWeight.w600),
                     ),
@@ -313,9 +331,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Center(
                   child: TextButton(
                     onPressed: () => _push(const HelpScreen(initialTab: 2)),
-                    child: const Text(
+                    child: Text(
                       'Need help connecting?',
-                      style: TextStyle(color: Colors.greenAccent),
+                      style: TextStyle(color: AppPalette.of(context).accent),
                     ),
                   ),
                 ),
@@ -328,6 +346,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // ---------------------------------------------------------- preferences
+
+  Widget _buildAppearanceCard() => const AppearancePicker();
 
   Widget _buildPreferencesCard() {
     return AppGlassCard(
@@ -423,17 +443,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Text(
             AppInfo.appName,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Colors.white60,
+              color: AppPalette.of(context).muted,
               letterSpacing: 0.5,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             'Version ${AppInfo.fullVersion}',
-            style: const TextStyle(fontSize: 12, color: Colors.white54),
+            style: TextStyle(fontSize: 12, color: AppPalette.of(context).muted),
           ),
         ],
       ),

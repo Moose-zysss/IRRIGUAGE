@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class CustomTextField extends StatelessWidget {
   final String hint;
@@ -31,24 +32,31 @@ class CustomTextField extends StatelessWidget {
         style: const TextStyle(fontSize: 15),
         validator: validator,
         decoration: InputDecoration(
-          prefixIcon: Icon(icon, color: const Color(0xFF2E9E9E), size: 20),
-          hintText: hint,
-          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-          filled: true,
-          fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 12,
-            horizontal: 12,
+          prefixIcon: Icon(
+            icon,
+            color: AppPalette.of(context).accent,
+            size: 20,
           ),
+          hintText: hint,
+          hintStyle: TextStyle(
+            color: AppPalette.of(context).muted,
+            fontSize: 14,
+          ),
+          filled: true,
+          fillColor: AppPalette.of(context).surface,
+          contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           // reduced from 16
           suffixIcon: suffixIcon,
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14), // slightly smaller radius
-            borderSide: BorderSide(color: Colors.grey.shade200),
+            borderSide: BorderSide(color: AppPalette.of(context).border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF2E9E9E), width: 1.5),
+            borderSide: BorderSide(
+              color: AppPalette.of(context).accent,
+              width: 1.5,
+            ),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),

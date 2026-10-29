@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#334155"/></marker></defs><rect width="1600" height="1100" fill="white"/><style>text{font-family:Arial,Helvetica,sans-serif;fill:#172b3a}.title{font-size:32px;font-weight:700}.sub{font-size:17px;fill:#526574}.entity{font-size:22px;font-weight:700}.label{font-size:17px}.small{font-size:16px;fill:#526574}.flow{fill:none;stroke:#334155;stroke-width:2;marker-end:url(#arrow)}</style>
+<text x="65" y="66" class="title" text-anchor="start">IRRIGAUGE | System Context Diagram</text>
+<text x="65" y="101" class="sub" text-anchor="start">Level 0 • Logical information exchanges • External hardware and cloud services</text>
+<rect x="65" y="290" width="275" height="110" rx="3" fill="#f5f8fa" stroke="#334155" stroke-width="2"/>
+<text x="202.5" y="335" class="entity" text-anchor="middle">FARMER</text>
+<text x="202.5" y="364" class="small" text-anchor="middle">User / mobile app operator</text>
+<rect x="1260" y="290" width="275" height="110" rx="3" fill="#f5f8fa" stroke="#334155" stroke-width="2"/>
+<text x="1397.5" y="335" class="entity" text-anchor="middle">FIREBASE</text>
+<text x="1397.5" y="364" class="small" text-anchor="middle">Cloud Firestore + Authentication</text>
+<rect x="65" y="805" width="320" height="110" rx="3" fill="#f5f8fa" stroke="#334155" stroke-width="2"/>
+<text x="225.0" y="850" class="entity" text-anchor="middle">WIRELESS SENSOR</text>
+<text x="225.0" y="879" class="small" text-anchor="middle">Soil moisture sensing node</text>
+<rect x="640" y="805" width="320" height="110" rx="3" fill="#f5f8fa" stroke="#334155" stroke-width="2"/>
+<text x="800.0" y="850" class="entity" text-anchor="middle">PUMP NODE</text>
+<text x="800.0" y="879" class="small" text-anchor="middle">Local irrigation controller</text>
+<rect x="1215" y="805" width="320" height="110" rx="3" fill="#f5f8fa" stroke="#334155" stroke-width="2"/>
+<text x="1375.0" y="850" class="entity" text-anchor="middle">GATEWAY</text>
+<text x="1375.0" y="879" class="small" text-anchor="middle">Field-to-cloud bridge</text>
+<rect x="580" y="270" width="440" height="300" rx="52" fill="#eaf4f2" stroke="#14675e" stroke-width="3"/>
+<text x="800" y="310" class="small" text-anchor="middle">0</text>
+<text x="800" y="383" class="entity" text-anchor="middle">IRRIGAUGE</text>
+<text x="800" y="407" class="entity" text-anchor="middle">Monitoring &amp; Management</text>
+<text x="800" y="431" class="entity" text-anchor="middle">Software</text>
+<text x="800" y="490" class="small" text-anchor="middle">User access • Data presentation</text>
+<text x="800" y="514" class="small" text-anchor="middle">Configuration • Synchronization</text>
+<path d="M340 310 H580" class="flow"/>
+<text x="460" y="207" class="label" text-anchor="middle">Account / access requests</text>
+<text x="460" y="231" class="label" text-anchor="middle">Monitoring / history requests</text>
+<text x="460" y="255" class="label" text-anchor="middle">Device association; threshold</text>
+<text x="460" y="279" class="label" text-anchor="middle">and pump-duration settings</text>
+<path d="M580 530 H365 V380 H340" class="flow"/>
+<text x="450" y="565" class="label" text-anchor="middle">Readings and history</text>
+<text x="450" y="589" class="label" text-anchor="middle">Pump / connection status</text>
+<text x="450" y="613" class="label" text-anchor="middle">Access and settings results</text>
+<path d="M1020 310 H1260" class="flow"/>
+<text x="1140" y="207" class="label" text-anchor="middle">Authentication / data requests</text>
+<text x="1140" y="231" class="label" text-anchor="middle">User and device records</text>
+<text x="1140" y="255" class="label" text-anchor="middle">Settings writes</text>
+<path d="M1260 380 H1235 V530 H1020" class="flow"/>
+<text x="1150" y="565" class="label" text-anchor="middle">Authentication results</text>
+<text x="1150" y="589" class="label" text-anchor="middle">Stored readings / history</text>
+<text x="1150" y="613" class="label" text-anchor="middle">Saved settings and records</text>
+<path d="M225 805 V650 H620 V570" class="flow"/>
+<text x="365" y="683" class="label" text-anchor="middle">Sensor ID; soil moisture</text>
+<text x="365" y="707" class="label" text-anchor="middle">Routed through field hardware</text>
+<path d="M735 570 V805" class="flow"/>
+<text x="585" y="737" class="label" text-anchor="middle">Moisture threshold</text>
+<text x="585" y="761" class="label" text-anchor="middle">Pump run duration</text>
+<text x="585" y="785" class="label" text-anchor="middle">Via gateway</text>
+<path d="M865 805 V570" class="flow"/>
+<text x="1000" y="737" class="label" text-anchor="middle">Pump state / irrigation events</text>
+<text x="1000" y="761" class="label" text-anchor="middle">Applied settings / acknowledgement</text>
+<text x="1000" y="785" class="label" text-anchor="middle">Via gateway</text>
+<path d="M980 570 V630 H1375 V805" class="flow"/>
+<text x="1250" y="660" class="label" text-anchor="middle">Settings and synchronization requests</text>
+<text x="1250" y="684" class="label" text-anchor="middle">History retrieval / local data requests</text>
+<path d="M1295 805 V770 H1040 V550 H1020" class="flow"/>
+<text x="1300" y="718" class="label" text-anchor="middle">Live / buffered telemetry</text>
+<text x="1300" y="742" class="label" text-anchor="middle">Gateway status; transfer results</text>
+<line x1="65" y1="967" x2="1535" y2="967" stroke="#cbd5e1"/>
+<text x="65" y="1000" class="small" text-anchor="start">Scope: the central process is the application and its monitoring / management logic; hardware and Firebase are external.</text>
+<text x="65" y="1027" class="small" text-anchor="start">Arrows show logical data ownership and exchange, not direct physical links. Sensor telemetry passes through the pump-side receiver and gateway.</text>
+<text x="65" y="1054" class="small" text-anchor="start">Pump control remains local to the pump node. Firebase denotes the cloud service, including its database and authentication.</text>
+</svg>

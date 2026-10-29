@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:irriguage/providers/connection_service.dart';
 import 'package:irriguage/services/ble_gateway_service.dart';
@@ -14,17 +15,10 @@ import 'gradient_background.dart';
 
 /// Design tokens shared by this screen. Keep in sync with the rest of the app.
 class _T {
-  static const teal = Color(0xFF2E9E9E);
-  static const tealTint = Color(0xFFE8F5F5);
-  static const ink = Color(0xFF1F2933);
-  static const muted = Color(0xFF6B7782);
-  static const surface = Color(0xFFF7F9FA);
-  static const border = Color(0xFFE3E8EB);
-
   static const rField = 16.0;
   static const rCard = 16.0;
-  static const rButton = 28.0;
-  static const rSheet = 40.0;
+  static const rButton = 12.0;
+  static const rSheet = 20.0;
 }
 
 /// Outcome of validating a Device ID against Firestore.
@@ -286,7 +280,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       barrierDismissible: false,
       builder:
           (ctx) => Dialog(
-            backgroundColor: Colors.white,
+            backgroundColor: AppPalette.of(context).surface,
             insetPadding: const EdgeInsets.symmetric(horizontal: 32),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
@@ -299,38 +293,43 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                   Container(
                     width: 64,
                     height: 64,
-                    decoration: const BoxDecoration(
-                      color: _T.tealTint,
+                    decoration: BoxDecoration(
+                      color: AppPalette.of(
+                        context,
+                      ).accent.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.check_rounded,
-                      color: _T.teal,
+                      color: AppPalette.of(context).accent,
                       size: 36,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Connected',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: _T.ink,
+                      color: AppPalette.of(context).ink,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Your device is ready to use.',
-                    style: TextStyle(fontSize: 14, color: _T.muted),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppPalette.of(context).muted,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: _T.surface,
+                      color: AppPalette.of(context).surface,
                       borderRadius: BorderRadius.circular(_T.rCard),
-                      border: Border.all(color: _T.border),
+                      border: Border.all(color: AppPalette.of(context).border),
                     ),
                     child: Column(
                       children: [
@@ -358,8 +357,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         Navigator.pop(context);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _T.teal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppPalette.of(context).accent,
+                        foregroundColor: AppPalette.of(context).onAccent,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(24),
@@ -403,9 +402,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.only(
+                  decoration: BoxDecoration(
+                    color: AppPalette.of(context).surface,
+                    borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(_T.rSheet),
                       topRight: Radius.circular(_T.rSheet),
                     ),
@@ -462,7 +461,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           if (Navigator.of(context).canPop())
             IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: Icon(Icons.arrow_back, color: AppPalette.of(context).ink),
               onPressed: _isConnecting ? null : () => Navigator.pop(context),
             )
           else
@@ -471,10 +470,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Connect Device',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppPalette.of(context).ink,
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
@@ -484,7 +483,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                 Text(
                   'Link your Irrigauge to monitor and control it',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: AppPalette.of(context).ink.withValues(alpha: 0.85),
                     fontSize: 14,
                   ),
                 ),
@@ -517,11 +516,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_\-]')),
           ],
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
-            color: _T.ink,
+            color: AppPalette.of(context).ink,
           ),
           decoration: InputDecoration(
             hintText: 'e.g., IRR-02026',
@@ -530,16 +529,21 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               fontWeight: FontWeight.normal,
               letterSpacing: 0,
             ),
-            prefixIcon: const Icon(Icons.qr_code_2, color: _T.muted),
+            prefixIcon: Icon(
+              Icons.qr_code_2,
+              color: AppPalette.of(context).muted,
+            ),
             suffixIcon: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(
                 tooltip: 'Scan QR code',
                 onPressed: _isConnecting ? null : _scanQr,
                 style: IconButton.styleFrom(
-                  backgroundColor: _T.tealTint,
-                  foregroundColor: _T.teal,
-                  disabledBackgroundColor: _T.surface,
+                  backgroundColor: AppPalette.of(
+                    context,
+                  ).accent.withValues(alpha: 0.12),
+                  foregroundColor: AppPalette.of(context).accent,
+                  disabledBackgroundColor: AppPalette.of(context).surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -547,16 +551,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                 icon: const Icon(Icons.qr_code_scanner),
               ),
             ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 18,
-            ),
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             filled: true,
-            fillColor: _T.surface,
-            border: _fieldBorder(_T.border),
-            enabledBorder: _fieldBorder(_T.border),
-            disabledBorder: _fieldBorder(_T.border),
-            focusedBorder: _fieldBorder(_T.teal, 2),
+            fillColor: AppPalette.of(context).surface,
+            border: _fieldBorder(AppPalette.of(context).border),
+            enabledBorder: _fieldBorder(AppPalette.of(context).border),
+            disabledBorder: _fieldBorder(AppPalette.of(context).border),
+            focusedBorder: _fieldBorder(AppPalette.of(context).accent, 2),
           ),
         ),
       ],
@@ -600,7 +601,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               textStyle: const WidgetStatePropertyAll(
                 TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
-              side: const WidgetStatePropertyAll(BorderSide(color: _T.border)),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: AppPalette.of(context).border),
+              ),
               shape: WidgetStatePropertyAll(
                 RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(_T.rField),
@@ -608,11 +611,15 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               ),
               backgroundColor: WidgetStateProperty.resolveWith(
                 (s) =>
-                    s.contains(WidgetState.selected) ? _T.teal : Colors.white,
+                    s.contains(WidgetState.selected)
+                        ? AppPalette.of(context).accent
+                        : AppPalette.of(context).surface,
               ),
               foregroundColor: WidgetStateProperty.resolveWith(
                 (s) =>
-                    s.contains(WidgetState.selected) ? Colors.white : _T.muted,
+                    s.contains(WidgetState.selected)
+                        ? AppPalette.of(context).onAccent
+                        : AppPalette.of(context).muted,
               ),
             ),
           ),
@@ -626,18 +633,22 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       key: const ValueKey('remote'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _T.tealTint,
+        color: AppPalette.of(context).accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(_T.rCard),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.cloud_queue, color: _T.teal),
-          SizedBox(width: 12),
+          Icon(Icons.cloud_queue, color: AppPalette.of(context).accent),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Control your device from anywhere using its Device ID. No local network needed.',
-              style: TextStyle(color: _T.ink, fontSize: 13.5, height: 1.4),
+              style: TextStyle(
+                color: AppPalette.of(context).ink,
+                fontSize: 13.5,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -652,13 +663,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Nearby gateways',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: _T.ink,
+                  color: AppPalette.of(context).ink,
                 ),
               ),
             ),
@@ -668,7 +679,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               icon: const Icon(Icons.refresh, size: 18),
               label: Text(_availableDevices.isEmpty ? 'Scan' : 'Rescan'),
               style: TextButton.styleFrom(
-                foregroundColor: _T.teal,
+                foregroundColor: AppPalette.of(context).accent,
                 textStyle: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -676,18 +687,25 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         ),
         const SizedBox(height: 8),
         if (_isScanning && _availableDevices.isEmpty)
-          const _EmptyState(
+          _EmptyState(
             leading: SizedBox(
               width: 28,
               height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: _T.teal),
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: AppPalette.of(context).accent,
+              ),
             ),
             title: 'Looking for gateways...',
             subtitle: 'Keep your phone close to the device.',
           )
         else if (_availableDevices.isEmpty)
-          const _EmptyState(
-            leading: Icon(Icons.bluetooth_searching, color: _T.muted, size: 32),
+          _EmptyState(
+            leading: Icon(
+              Icons.bluetooth_searching,
+              color: AppPalette.of(context).muted,
+              size: 32,
+            ),
             title: 'No gateways found',
             subtitle: 'Tap Scan to search for nearby gateways.',
           )
@@ -707,12 +725,14 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                   ),
                 ),
               if (_isScanning)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: LinearProgressIndicator(
                     minHeight: 3,
-                    color: _T.teal,
-                    backgroundColor: _T.tealTint,
+                    color: AppPalette.of(context).accent,
+                    backgroundColor: AppPalette.of(
+                      context,
+                    ).accent.withValues(alpha: 0.12),
                   ),
                 ),
             ],
@@ -731,7 +751,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         12 + MediaQuery.paddingOf(context).bottom,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppPalette.of(context).surface,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -745,10 +765,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         child: ElevatedButton.icon(
           onPressed: _isConnecting ? null : _connect,
           style: ElevatedButton.styleFrom(
-            backgroundColor: _T.teal,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: _T.teal.withValues(alpha: 0.7),
-            disabledForegroundColor: Colors.white,
+            backgroundColor: AppPalette.of(context).accent,
+            foregroundColor: AppPalette.of(context).onAccent,
+            disabledBackgroundColor: AppPalette.of(
+              context,
+            ).accent.withValues(alpha: 0.7),
+            disabledForegroundColor: AppPalette.of(context).ink,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(_T.rButton),
@@ -756,12 +778,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           ),
           icon:
               _isConnecting
-                  ? const SizedBox(
+                  ? SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   )
                   : const Icon(Icons.link),
@@ -801,14 +823,14 @@ class _StepHeader extends StatelessWidget {
           width: 28,
           height: 28,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            color: _T.teal,
+          decoration: BoxDecoration(
+            color: AppPalette.of(context).accent,
             shape: BoxShape.circle,
           ),
           child: Text(
             step,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: AppPalette.of(context).ink,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -821,18 +843,18 @@ class _StepHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: _T.ink,
+                  color: AppPalette.of(context).ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: _T.muted,
+                  color: AppPalette.of(context).muted,
                   height: 1.35,
                 ),
               ),
@@ -865,7 +887,10 @@ class _GatewayTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? _T.tealTint : _T.surface,
+      color:
+          selected
+              ? AppPalette.of(context).accent.withValues(alpha: 0.12)
+              : AppPalette.of(context).surface,
       borderRadius: BorderRadius.circular(_T.rCard),
       child: InkWell(
         borderRadius: BorderRadius.circular(_T.rCard),
@@ -876,7 +901,10 @@ class _GatewayTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(_T.rCard),
             border: Border.all(
-              color: selected ? _T.teal : _T.border,
+              color:
+                  selected
+                      ? AppPalette.of(context).accent
+                      : AppPalette.of(context).border,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -884,7 +912,10 @@ class _GatewayTile extends StatelessWidget {
             children: [
               Icon(
                 Icons.bluetooth,
-                color: selected ? _T.teal : _T.muted,
+                color:
+                    selected
+                        ? AppPalette.of(context).accent
+                        : AppPalette.of(context).muted,
                 size: 22,
               ),
               const SizedBox(width: 14),
@@ -896,10 +927,10 @@ class _GatewayTile extends StatelessWidget {
                       device.name.isEmpty ? 'Unnamed gateway' : device.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _T.ink,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -907,22 +938,31 @@ class _GatewayTile extends StatelessWidget {
                       device.id,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: _T.muted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppPalette.of(context).muted,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(_signalIcon, size: 18, color: _T.muted),
+              Icon(_signalIcon, size: 18, color: AppPalette.of(context).muted),
               const SizedBox(width: 4),
               Text(
                 '${device.rssi}',
-                style: const TextStyle(fontSize: 12, color: _T.muted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppPalette.of(context).muted,
+                ),
               ),
               const SizedBox(width: 12),
               Icon(
                 selected ? Icons.check_circle : Icons.circle_outlined,
-                color: selected ? _T.teal : const Color(0xFFC3CBD1),
+                color:
+                    selected
+                        ? AppPalette.of(context).accent
+                        : const Color(0xFFC3CBD1),
               ),
             ],
           ),
@@ -949,9 +989,9 @@ class _EmptyState extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
       decoration: BoxDecoration(
-        color: _T.surface,
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(_T.rCard),
-        border: Border.all(color: _T.border),
+        border: Border.all(color: AppPalette.of(context).border),
       ),
       child: Column(
         children: [
@@ -959,17 +999,17 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: _T.ink,
+              color: AppPalette.of(context).ink,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: _T.muted),
+            style: TextStyle(fontSize: 13, color: AppPalette.of(context).muted),
           ),
         ],
       ),
@@ -992,16 +1032,16 @@ class _DetailRow extends StatelessWidget {
           width: 72,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 13, color: _T.muted),
+            style: TextStyle(fontSize: 13, color: AppPalette.of(context).muted),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: _T.ink,
+              color: AppPalette.of(context).ink,
             ),
           ),
         ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -30,8 +31,6 @@ class ThresholdScreen extends StatelessWidget {
   const ThresholdScreen({super.key});
 
   // Brand colors (same teal family used across the app)
-  static const Color _teal = Color(0xFF2E9E9E);
-  static const Color _tealDark = Color(0xFF1A6B6B);
 
   // Built-in presets: name, threshold (%), duration (sec)
   static const List<_Preset> _builtIn = [
@@ -75,17 +74,18 @@ class ThresholdScreen extends StatelessWidget {
       context: context,
       builder:
           (ctx) => _dialog(
+            context,
             title: 'Reset settings',
-            content: const Text(
+            content: Text(
               'Restore the default threshold and pump duration?',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: AppPalette.of(context).muted),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
+                child: Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppPalette.of(context).muted),
                 ),
               ),
               ElevatedButton(
@@ -94,8 +94,8 @@ class ThresholdScreen extends StatelessWidget {
                   Navigator.pop(ctx);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _teal,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppPalette.of(context).accent,
+                  foregroundColor: AppPalette.of(context).onAccent,
                 ),
                 child: const Text('Reset'),
               ),
@@ -113,13 +113,15 @@ class ThresholdScreen extends StatelessWidget {
     InputDecoration deco(String label, {String? suffix}) => InputDecoration(
       labelText: label,
       suffixText: suffix,
-      labelStyle: const TextStyle(color: Colors.white70),
-      suffixStyle: const TextStyle(color: Colors.white70),
+      labelStyle: TextStyle(color: AppPalette.of(context).muted),
+      suffixStyle: TextStyle(color: AppPalette.of(context).muted),
       enabledBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+        borderSide: BorderSide(
+          color: AppPalette.of(context).ink.withValues(alpha: 0.3),
+        ),
       ),
-      focusedBorder: const UnderlineInputBorder(
-        borderSide: BorderSide(color: Colors.greenAccent),
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: AppPalette.of(context).accent),
       ),
     );
 
@@ -127,6 +129,7 @@ class ThresholdScreen extends StatelessWidget {
       context: context,
       builder:
           (ctx) => _dialog(
+            context,
             title: 'New preset',
             content: SingleChildScrollView(
               child: Column(
@@ -134,20 +137,20 @@ class ThresholdScreen extends StatelessWidget {
                 children: [
                   TextField(
                     controller: name,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppPalette.of(context).ink),
                     textCapitalization: TextCapitalization.words,
                     decoration: deco('Plant name'),
                   ),
                   TextField(
                     controller: threshold,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppPalette.of(context).ink),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: deco('Moisture threshold', suffix: '%'),
                   ),
                   TextField(
                     controller: duration,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppPalette.of(context).ink),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: deco('Pump duration', suffix: 'sec'),
@@ -175,9 +178,9 @@ class ThresholdScreen extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
+                child: Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppPalette.of(context).muted),
                 ),
               ),
               ElevatedButton(
@@ -204,8 +207,8 @@ class ThresholdScreen extends StatelessWidget {
                   Navigator.pop(ctx);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _teal,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppPalette.of(context).accent,
+                  foregroundColor: AppPalette.of(context).onAccent,
                 ),
                 child: const Text('Save preset'),
               ),
@@ -224,17 +227,18 @@ class ThresholdScreen extends StatelessWidget {
       context: context,
       builder:
           (ctx) => _dialog(
+            context,
             title: 'Delete preset',
             content: Text(
               'Delete "$name"? This can\'t be undone.',
-              style: const TextStyle(color: Colors.white70),
+              style: TextStyle(color: AppPalette.of(context).muted),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
+                child: Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppPalette.of(context).muted),
                 ),
               ),
               TextButton(
@@ -250,21 +254,22 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  Widget _dialog({
+  Widget _dialog(
+    BuildContext context, {
     required String title,
     required Widget content,
     required List<Widget> actions,
   }) {
     return AlertDialog(
-      backgroundColor: const Color(0xFF123F42),
+      backgroundColor: AppPalette.of(context).surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: Colors.teal.withValues(alpha: 0.4)),
+        side: BorderSide(color: AppPalette.of(context).border),
       ),
       title: Text(
         title,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: AppPalette.of(context).ink,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -299,11 +304,12 @@ class ThresholdScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (banner != null) _buildStatusBanner(banner),
+                    if (banner != null) _buildStatusBanner(context, banner),
 
-                    _sectionTitle('Current configuration'),
+                    _sectionTitle(context, 'Current configuration'),
                     const SizedBox(height: 8),
                     _buildSummaryCard(
+                      context,
                       threshold: threshold,
                       duration: duration,
                       activePreset: activePreset,
@@ -311,12 +317,13 @@ class ThresholdScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
 
-                    _sectionTitle('Irrigation parameters'),
+                    _sectionTitle(context, 'Irrigation parameters'),
                     const SizedBox(height: 8),
-                    _buildParametersCard(p),
+                    _buildParametersCard(context, p),
                     const SizedBox(height: 14),
 
                     _sectionTitle(
+                      context,
                       'Plant presets',
                       trailing: _addPresetButton(ctx, p),
                     ),
@@ -366,7 +373,7 @@ class ThresholdScreen extends StatelessWidget {
   // ------------------------------------------------------------
 
   /// Section title, same style as the dashboard (icon + bold title).
-  Widget _sectionTitle(String title, {Widget? trailing}) {
+  Widget _sectionTitle(BuildContext context, String title, {Widget? trailing}) {
     return SizedBox(
       height: 28,
       child: Row(
@@ -376,10 +383,10 @@ class ThresholdScreen extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: AppPalette.of(context).ink,
                 letterSpacing: 0.3,
               ),
             ),
@@ -391,18 +398,23 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   /// Small uppercase label for a group inside a card.
-  Widget _groupLabel({required String label, String? badge, String? hint}) {
+  Widget _groupLabel(
+    BuildContext context, {
+    required String label,
+    String? badge,
+    String? hint,
+  }) {
     return SizedBox(
       height: 16,
       child: Row(
         children: [
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.1,
-              color: Colors.white70,
+              color: AppPalette.of(context).muted,
             ),
           ),
           if (badge != null) ...[
@@ -410,19 +422,22 @@ class ThresholdScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.25),
+                color: AppPalette.of(context).surface,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 badge,
-                style: const TextStyle(fontSize: 9.5, color: Colors.white70),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: AppPalette.of(context).muted,
+                ),
               ),
             ),
           ],
           const SizedBox(width: 8),
           Expanded(
             child: Divider(
-              color: Colors.white.withValues(alpha: 0.12),
+              color: AppPalette.of(context).ink.withValues(alpha: 0.12),
               height: 1,
             ),
           ),
@@ -430,7 +445,10 @@ class ThresholdScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               hint,
-              style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+              style: TextStyle(
+                fontSize: 9.5,
+                color: AppPalette.of(context).muted,
+              ),
             ),
           ],
         ],
@@ -486,7 +504,7 @@ class ThresholdScreen extends StatelessWidget {
     return null;
   }
 
-  Widget _buildStatusBanner(_BannerInfo info) {
+  Widget _buildStatusBanner(BuildContext context, _BannerInfo info) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppBanner(
@@ -503,7 +521,8 @@ class ThresholdScreen extends StatelessWidget {
   // CURRENT CONFIGURATION
   // ------------------------------------------------------------
 
-  Widget _buildSummaryCard({
+  Widget _buildSummaryCard(
+    BuildContext context, {
     required int threshold,
     required int duration,
     required String? activePreset,
@@ -512,6 +531,7 @@ class ThresholdScreen extends StatelessWidget {
     final matches = activePreset != null;
 
     return _glassCard(
+      context,
       padding: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,21 +543,22 @@ class ThresholdScreen extends StatelessWidget {
               // name is shown in full (wraps to a 2nd line if it is long).
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color:
                         matches
-                            ? Colors.greenAccent.withValues(alpha: 0.18)
-                            : Colors.black.withValues(alpha: 0.25),
+                            ? AppPalette.of(
+                              context,
+                            ).accent.withValues(alpha: 0.18)
+                            : AppPalette.of(context).surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color:
                           matches
-                              ? Colors.greenAccent
-                              : Colors.white.withValues(alpha: 0.3),
+                              ? AppPalette.of(context).accent
+                              : AppPalette.of(
+                                context,
+                              ).ink.withValues(alpha: 0.3),
                       width: matches ? 1.6 : 1,
                     ),
                   ),
@@ -546,7 +567,10 @@ class ThresholdScreen extends StatelessWidget {
                       Icon(
                         matches ? Icons.check_circle : Icons.tune_rounded,
                         size: 24,
-                        color: matches ? Colors.greenAccent : Colors.white70,
+                        color:
+                            matches
+                                ? AppPalette.of(context).accent
+                                : AppPalette.of(context).muted,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -561,8 +585,8 @@ class ThresholdScreen extends StatelessWidget {
                                 letterSpacing: 1.1,
                                 color:
                                     matches
-                                        ? Colors.greenAccent
-                                        : Colors.white70,
+                                        ? AppPalette.of(context).accent
+                                        : AppPalette.of(context).muted,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -571,11 +595,11 @@ class ThresholdScreen extends StatelessWidget {
                               maxLines: 2,
                               softWrap: true,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 height: 1.15,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                color: AppPalette.of(context).ink,
                               ),
                             ),
                           ],
@@ -591,7 +615,7 @@ class ThresholdScreen extends StatelessWidget {
                 icon: const Icon(Icons.restart_alt_rounded, size: 18),
                 label: const Text('Reset', style: TextStyle(fontSize: 12.5)),
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.greenAccent,
+                  foregroundColor: AppPalette.of(context).accent,
                   minimumSize: const Size(0, 26),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -604,6 +628,7 @@ class ThresholdScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: _statTile(
+                  context,
                   icon: Icons.water_drop_outlined,
                   value: '$threshold%',
                   label: 'Moisture threshold',
@@ -612,6 +637,7 @@ class ThresholdScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _statTile(
+                  context,
                   icon: Icons.timer_outlined,
                   value: '$duration sec',
                   label: 'Pump duration',
@@ -624,7 +650,8 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  Widget _statTile({
+  Widget _statTile(
+    BuildContext context, {
     required IconData icon,
     required String value,
     required String label,
@@ -632,13 +659,15 @@ class ThresholdScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.2),
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: AppPalette.of(context).ink.withValues(alpha: 0.12),
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, color: Colors.greenAccent, size: 20),
+          Icon(icon, color: AppPalette.of(context).accent, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -648,10 +677,10 @@ class ThresholdScreen extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   ),
                 ),
@@ -659,7 +688,10 @@ class ThresholdScreen extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: Colors.white70),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppPalette.of(context).muted,
+                  ),
                 ),
               ],
             ),
@@ -673,12 +705,14 @@ class ThresholdScreen extends StatelessWidget {
   // IRRIGATION PARAMETERS (two slim inline rows)
   // ------------------------------------------------------------
 
-  Widget _buildParametersCard(ThresholdProvider p) {
+  Widget _buildParametersCard(BuildContext context, ThresholdProvider p) {
     return _glassCard(
+      context,
       padding: 8,
       child: Column(
         children: [
           _parameterRow(
+            context,
             icon: Icons.opacity,
             title: 'Moisture threshold',
             subtitle: 'Pump starts below · $_thresholdMin–$_thresholdMax%',
@@ -693,6 +727,7 @@ class ThresholdScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _parameterRow(
+            context,
             icon: Icons.timelapse,
             title: 'Pump duration',
             subtitle: 'Per cycle · ${PumpLimits.min}–${PumpLimits.max} sec',
@@ -711,7 +746,8 @@ class ThresholdScreen extends StatelessWidget {
   }
 
   /// One slim row: icon, title/subtitle on the left, stepper on the right.
-  Widget _parameterRow({
+  Widget _parameterRow(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String subtitle,
@@ -720,13 +756,15 @@ class ThresholdScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.18),
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: AppPalette.of(context).ink.withValues(alpha: 0.12),
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, color: Colors.greenAccent, size: 18),
+          Icon(icon, color: AppPalette.of(context).accent, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -736,19 +774,19 @@ class ThresholdScreen extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: AppPalette.of(context).ink,
                   ),
                 ),
                 Text(
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: Colors.white70,
+                    color: AppPalette.of(context).muted,
                     height: 1.2,
                   ),
                 ),
@@ -772,8 +810,8 @@ class ThresholdScreen extends StatelessWidget {
       icon: const Icon(Icons.add, size: 16),
       label: const Text('Add', style: TextStyle(fontSize: 12.5)),
       style: ElevatedButton.styleFrom(
-        backgroundColor: _teal,
-        foregroundColor: Colors.white,
+        backgroundColor: AppPalette.of(context).accent,
+        foregroundColor: AppPalette.of(context).onAccent,
         minimumSize: const Size(0, 28),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -792,11 +830,12 @@ class ThresholdScreen extends StatelessWidget {
     final custom = p.customPresets;
 
     return _glassCard(
+      context,
       padding: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _groupLabel(label: 'Built-in', badge: '${_builtIn.length}'),
+          _groupLabel(context, label: 'Built-in', badge: '${_builtIn.length}'),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -804,6 +843,7 @@ class ThresholdScreen extends StatelessWidget {
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
                   child: _presetTile(
+                    context,
                     name: _builtIn[i].name,
                     threshold: _builtIn[i].threshold,
                     duration: _builtIn[i].duration,
@@ -823,6 +863,7 @@ class ThresholdScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _groupLabel(
+            context,
             label: 'My presets',
             badge: '${custom.length}',
             hint: custom.isEmpty ? null : 'Hold to delete',
@@ -833,7 +874,7 @@ class ThresholdScreen extends StatelessWidget {
             height: _tileHeight,
             child:
                 custom.isEmpty
-                    ? _emptyCustomState()
+                    ? _emptyCustomState(context)
                     : ListView.separated(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
@@ -843,6 +884,7 @@ class ThresholdScreen extends StatelessWidget {
                           (_, i) => SizedBox(
                             width: 112,
                             child: _presetTile(
+                              context,
                               name: custom[i].name,
                               threshold: custom[i].threshold,
                               duration: custom[i].duration,
@@ -872,25 +914,34 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  Widget _emptyCustomState() {
+  Widget _emptyCustomState(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.15),
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: AppPalette.of(context).ink.withValues(alpha: 0.12),
+        ),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.bookmark_add_outlined, color: Colors.white60, size: 20),
-          SizedBox(width: 10),
+          Icon(
+            Icons.bookmark_add_outlined,
+            color: AppPalette.of(context).muted,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'No custom presets yet. Tap Add to save your own.',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: Colors.white70),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: AppPalette.of(context).muted,
+              ),
             ),
           ),
         ],
@@ -898,7 +949,8 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  Widget _presetTile({
+  Widget _presetTile(
+    BuildContext context, {
     required String name,
     required int threshold,
     required int duration,
@@ -916,20 +968,13 @@ class ThresholdScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              _teal.withValues(alpha: isCustom ? 0.7 : 0.8),
-              _tealDark.withValues(alpha: isCustom ? 0.7 : 0.8),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: AppPalette.of(context).surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color:
                 selected
-                    ? Colors.greenAccent
-                    : Colors.white.withValues(alpha: 0.3),
+                    ? AppPalette.of(context).accent
+                    : AppPalette.of(context).ink.withValues(alpha: 0.3),
             width: selected ? 1.6 : 0.8,
           ),
         ),
@@ -944,17 +989,17 @@ class ThresholdScreen extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: AppPalette.of(context).ink,
                       fontWeight: FontWeight.w600,
                       fontSize: 12.5,
                     ),
                   ),
                 ),
                 if (selected)
-                  const Icon(
+                  Icon(
                     Icons.check_circle,
-                    color: Colors.greenAccent,
+                    color: AppPalette.of(context).accent,
                     size: 14,
                   ),
               ],
@@ -964,7 +1009,10 @@ class ThresholdScreen extends StatelessWidget {
               '$threshold% · $duration sec',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+              style: TextStyle(
+                color: AppPalette.of(context).muted,
+                fontSize: 10.5,
+              ),
             ),
           ],
         ),
@@ -976,29 +1024,15 @@ class ThresholdScreen extends StatelessWidget {
   // GLASS CARD
   // ------------------------------------------------------------
 
-  Widget _glassCard({required Widget child, double padding = 16}) {
+  Widget _glassCard(
+    BuildContext context, {
+    required Widget child,
+    double padding = 16,
+  }) {
     return SizedBox(
       width: double.infinity,
       child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Colors.teal.withValues(alpha: 1.0),
-              Colors.black.withValues(alpha: 0.5),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
+        decoration: AppPalette.of(context).panel,
         child: Padding(padding: EdgeInsets.all(padding), child: child),
       ),
     );
@@ -1132,27 +1166,27 @@ class _ValueStepperState extends State<_ValueStepper> {
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(3),
             ],
-            cursorColor: Colors.greenAccent,
-            style: const TextStyle(
+            cursorColor: AppPalette.of(context).accent,
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: AppPalette.of(context).ink,
             ),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: Colors.black.withValues(alpha: 0.25),
+              fillColor: AppPalette.of(context).surface,
               suffixText: widget.unit,
-              suffixStyle: const TextStyle(
+              suffixStyle: TextStyle(
                 fontSize: 10.5,
-                color: Colors.white70,
+                color: AppPalette.of(context).muted,
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 4,
-                vertical: 8,
+              contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              enabledBorder: border(
+                AppPalette.of(context).ink.withValues(alpha: 0.15),
+                1,
               ),
-              enabledBorder: border(Colors.white.withValues(alpha: 0.15), 1),
-              focusedBorder: border(Colors.greenAccent, 1.6),
+              focusedBorder: border(AppPalette.of(context).accent, 1.6),
             ),
             onChanged: (text) {
               final parsed = int.tryParse(text);
@@ -1248,17 +1282,22 @@ class _RepeatStepButtonState extends State<_RepeatStepButton> {
           height: 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(
+            color: AppPalette.of(context).ink.withValues(
               alpha: !widget.enabled ? 0.04 : (_pressed ? 0.22 : 0.1),
             ),
             border: Border.all(
-              color: Colors.white.withValues(alpha: widget.enabled ? 0.3 : 0.1),
+              color: AppPalette.of(
+                context,
+              ).ink.withValues(alpha: widget.enabled ? 0.3 : 0.1),
             ),
           ),
           child: Icon(
             widget.icon,
             size: 18,
-            color: widget.enabled ? Colors.white : Colors.white30,
+            color:
+                widget.enabled
+                    ? AppPalette.of(context).ink
+                    : AppPalette.of(context).muted,
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 /// One container holding both ambient readings, side by side:
 /// humidity (left) and temperature (right).
@@ -24,10 +25,10 @@ class AmbientCard extends StatelessWidget {
     return 'Humid';
   }
 
-  static Color _humidityColor(double v) {
-    if (v < 30) return Colors.orange;
-    if (v < 60) return Colors.green;
-    return Colors.blue;
+  static Color _humidityColor(BuildContext context, double v) {
+    if (v < 30) return AppPalette.of(context).warning;
+    if (v < 60) return AppPalette.of(context).success;
+    return AppPalette.of(context).info;
   }
 
   static String _temperatureStatus(double v) {
@@ -37,11 +38,11 @@ class AmbientCard extends StatelessWidget {
     return 'Hot';
   }
 
-  static Color _temperatureColor(double v) {
-    if (v < 15) return Colors.lightBlueAccent;
-    if (v < 30) return Colors.green;
-    if (v < 35) return Colors.orange;
-    return Colors.red;
+  static Color _temperatureColor(BuildContext context, double v) {
+    if (v < 15) return AppPalette.of(context).info;
+    if (v < 30) return AppPalette.of(context).success;
+    if (v < 35) return AppPalette.of(context).warning;
+    return AppPalette.of(context).danger;
   }
 
   @override
@@ -49,25 +50,7 @@ class AmbientCard extends StatelessWidget {
     final hum = humidity.clamp(0.0, 100.0).toDouble();
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.teal, Colors.black],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppPalette.of(context).panel,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: IntrinsicHeight(
@@ -85,13 +68,13 @@ class AmbientCard extends StatelessWidget {
                   min: 0,
                   max: 100,
                   statusText: _humidityStatus(hum),
-                  color: _humidityColor(hum),
+                  color: _humidityColor(context, hum),
                 ),
               ),
               Container(
                 width: 1,
                 margin: const EdgeInsets.symmetric(horizontal: 12),
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppPalette.of(context).ink.withValues(alpha: 0.15),
               ),
               Expanded(
                 child: _Metric(
@@ -104,7 +87,7 @@ class AmbientCard extends StatelessWidget {
                   min: 0,
                   max: 50,
                   statusText: _temperatureStatus(temperature),
-                  color: _temperatureColor(temperature),
+                  color: _temperatureColor(context, temperature),
                 ),
               ),
             ],
@@ -151,17 +134,17 @@ class _Metric extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, color: Colors.white70, size: 16),
+            Icon(icon, color: AppPalette.of(context).muted, size: 16),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white70,
+                  color: AppPalette.of(context).muted,
                 ),
               ),
             ),
@@ -182,17 +165,19 @@ class _Metric extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: valid ? animated.toStringAsFixed(decimals) : '--',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                         ),
                       ),
                       TextSpan(
                         text: ' $unit',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: AppPalette.of(
+                            context,
+                          ).ink.withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -206,7 +191,9 @@ class _Metric extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: fraction,
                     minHeight: 6,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    backgroundColor: AppPalette.of(
+                      context,
+                    ).surface.withValues(alpha: 0.2),
                     valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                   ),
                 ),

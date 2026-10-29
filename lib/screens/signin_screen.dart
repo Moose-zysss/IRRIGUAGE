@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../config/app_messages.dart';
+import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_notice.dart';
 import '../widgets/app_ui.dart';
@@ -165,7 +166,7 @@ class _SignInScreenState extends State<SignInScreen> {
           child: TextButton(
             onPressed: _onForgotPassword,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF2E9E9E),
+              foregroundColor: AppPalette.of(context).accent,
             ),
             child: const Text('Forgot Password?'),
           ),

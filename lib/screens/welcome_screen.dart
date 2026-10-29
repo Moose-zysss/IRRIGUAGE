@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../widgets/gradient_background.dart';
 import 'signin_screen.dart';
@@ -25,18 +26,21 @@ class WelcomeScreen extends StatelessWidget {
                       fit: BoxFit.contain,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Irrigauge',
                       style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Smart Irrigation System',
-                      style: TextStyle(fontSize: 16, color: Colors.white70),
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppPalette.of(context).muted,
+                      ),
                     ),
                   ],
                 ),
@@ -52,34 +56,7 @@ class WelcomeScreen extends StatelessWidget {
                       MaterialPageRoute(builder: (_) => const SignInScreen()),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.white,
-                    elevation: 2,
-                    shadowColor: Colors.black26,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: ShaderMask(
-                    shaderCallback:
-                        (bounds) => const LinearGradient(
-                          colors: [Color(0xFF2E9E9E), Color(0xFF1A6B6B)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ).createShader(bounds),
-                    child: const Text(
-                      'GET STARTED',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color:
-                            Colors
-                                .white, // This color is overridden by ShaderMask
-                      ),
-                    ),
-                  ),
+                  child: const Text('Get started'),
                 ),
               ),
               const SizedBox(height: 30),

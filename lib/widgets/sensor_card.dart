@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class SensorCard extends StatelessWidget {
   final String title;
@@ -39,21 +40,21 @@ class SensorCard extends StatelessWidget {
     return 'Wet';
   }
 
-  Color _getStatusColor(double value) {
+  Color _getStatusColor(BuildContext context, double value) {
     if (isTemperature) {
-      if (value < 15) return Colors.lightBlueAccent;
-      if (value < 30) return Colors.green;
-      if (value < 35) return Colors.orange;
-      return Colors.red;
+      if (value < 15) return AppPalette.of(context).info;
+      if (value < 30) return AppPalette.of(context).success;
+      if (value < 35) return AppPalette.of(context).warning;
+      return AppPalette.of(context).danger;
     }
     if (isHumidity) {
-      if (value < 30) return Colors.orange;
-      if (value < 60) return Colors.green;
-      return Colors.blue;
+      if (value < 30) return AppPalette.of(context).warning;
+      if (value < 60) return AppPalette.of(context).success;
+      return AppPalette.of(context).info;
     }
-    if (value < 30) return Colors.orange;
-    if (value < 70) return Colors.green;
-    return Colors.blue;
+    if (value < 30) return AppPalette.of(context).warning;
+    if (value < 70) return AppPalette.of(context).success;
+    return AppPalette.of(context).info;
   }
 
   @override
@@ -62,41 +63,26 @@ class SensorCard extends StatelessWidget {
     // impossible but not clamped to a percentage); the others are percentages.
     final double value =
         isTemperature ? moisture : moisture.clamp(0.0, 100.0).toDouble();
-    final statusColor = unavailable ? Colors.grey : _getStatusColor(value);
+    final statusColor =
+        unavailable ? Colors.grey : _getStatusColor(context, value);
     final statusText = unavailable ? 'No data' : _getStatus(value);
     final displayValue = value.toInt();
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.teal, Colors.black],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppPalette.of(context).panel,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child:
             (isHumidity || isTemperature)
                 ? _buildHumidityContent(
+                  context,
                   value,
                   displayValue,
                   statusColor,
                   statusText,
                 )
                 : _buildSoilContent(
+                  context,
                   value,
                   displayValue,
                   statusColor,
@@ -108,6 +94,7 @@ class SensorCard extends StatelessWidget {
 
   // Soil moisture: circular gauge with animated progress and percentage
   Widget _buildSoilContent(
+    BuildContext context,
     double value,
     int displayValue,
     Color statusColor,
@@ -119,17 +106,17 @@ class SensorCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: Colors.white70, size: 18),
+            Icon(icon, color: AppPalette.of(context).muted, size: 18),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white70,
+                  color: AppPalette.of(context).muted,
                 ),
               ),
             ),
@@ -156,7 +143,9 @@ class SensorCard extends StatelessWidget {
                     child: CircularProgressIndicator(
                       value: animatedValue,
                       strokeWidth: 6,
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      backgroundColor: AppPalette.of(
+                        context,
+                      ).surface.withValues(alpha: 0.2),
                       valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                     ),
                   ),
@@ -165,17 +154,19 @@ class SensorCard extends StatelessWidget {
                   children: [
                     Text(
                       (unavailable ? '--' : '$animatedPercent'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
                     Text(
                       '%',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: AppPalette.of(
+                          context,
+                        ).ink.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -195,7 +186,10 @@ class SensorCard extends StatelessWidget {
               margin: const EdgeInsets.only(right: 4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: pumpActive ? Colors.green : Colors.grey.shade600,
+                color:
+                    pumpActive
+                        ? AppPalette.of(context).success
+                        : AppPalette.of(context).muted,
               ),
             ),
             Container(
@@ -221,6 +215,7 @@ class SensorCard extends StatelessWidget {
 
   // Humidity card: animated horizontal bar and percentage
   Widget _buildHumidityContent(
+    BuildContext context,
     double value,
     int displayValue,
     Color statusColor,
@@ -234,14 +229,14 @@ class SensorCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: Colors.white70, size: 18),
+                Icon(icon, color: AppPalette.of(context).muted, size: 18),
                 const SizedBox(width: 8),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: Colors.white70,
+                    color: AppPalette.of(context).muted,
                   ),
                 ),
               ],
@@ -290,10 +285,10 @@ class SensorCard extends StatelessWidget {
                                 : isTemperature
                                 ? value.toStringAsFixed(1)
                                 : '$animatedPercent',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                         ),
                       ),
                       TextSpan(
@@ -301,7 +296,9 @@ class SensorCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.normal,
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: AppPalette.of(
+                            context,
+                          ).ink.withValues(alpha: 0.7),
                         ),
                       ),
                       if (!isTemperature)
@@ -310,7 +307,9 @@ class SensorCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.normal,
-                            color: Colors.white.withValues(alpha: 0.8),
+                            color: AppPalette.of(
+                              context,
+                            ).ink.withValues(alpha: 0.8),
                           ),
                         ),
                     ],
@@ -322,7 +321,9 @@ class SensorCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
                       value: animatedValue,
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      backgroundColor: AppPalette.of(
+                        context,
+                      ).surface.withValues(alpha: 0.2),
                       valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                       minHeight: 10,
                     ),

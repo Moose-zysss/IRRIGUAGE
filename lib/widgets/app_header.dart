@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:irriguage/providers/connection_service.dart';
 
 import 'connection_actions.dart';
@@ -25,36 +26,34 @@ class AppHeader extends StatelessWidget {
         left: 20,
         right: 20,
       ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF2E9E9E), Color(0xFF1E6A6F), Color(0xFF0B3B3F)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).background,
+        border: Border(
+          bottom: BorderSide(color: AppPalette.of(context).border),
         ),
       ),
       child: Row(
         children: [
           Image.asset(
             'assets/logo.png',
-            width: 60,
-            height: 60,
+            width: 36,
+            height: 36,
             fit: BoxFit.contain,
             errorBuilder:
-                (_, __, ___) =>
-                    const Icon(Icons.water_drop, color: Colors.white, size: 32),
+                (_, __, ___) => Icon(
+                  Icons.water_drop,
+                  color: AppPalette.of(context).ink,
+                  size: 32,
+                ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                fontSize: 24,
+              style: TextStyle(
+                fontSize: 21,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: AppPalette.of(context).ink,
                 letterSpacing: 0.5,
               ),
             ),
@@ -88,37 +87,23 @@ class _ConnectionStatusButton extends StatelessWidget {
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              gradient:
-                  isConnected
-                      ? null
-                      : const LinearGradient(
-                        colors: [Colors.orangeAccent, Colors.deepOrange],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-              color: isConnected ? const Color(0xFF4CAF50) : null,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppPalette.of(context).accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppPalette.of(context).border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   isConnected ? Icons.check_circle : Icons.settings_ethernet,
-                  color: Colors.white,
+                  color: AppPalette.of(context).ink,
                   size: 16,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   isConnected ? 'Connected' : 'Connect',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppPalette.of(context).ink,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.3,

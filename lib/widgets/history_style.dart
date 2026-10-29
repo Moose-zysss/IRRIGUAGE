@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 
 import '../providers/history_provider.dart';
@@ -7,53 +8,49 @@ import '../providers/history_provider.dart';
 class HistoryStyle {
   HistoryStyle._();
 
-  static const Color moisture = Color(0xFF7FE3D6);
-  static const Color humidity = Color(0xFFFF9800);
-  static const Color pump = Color(0xFF5CC8FF);
+  static Color moisture(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? const Color(0xFF176E70)
+          : const Color(0xFF7FE3D6);
+  static Color humidity(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? const Color(0xFF9A5700)
+          : const Color(0xFFFFB35C);
+  static Color pump(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? const Color(0xFF176B99)
+          : const Color(0xFF5CC8FF);
 
   // Below 30 dry, 30 to 70 optimal, 70 and above wet.
   static const double dryBelow = 30;
   static const double wetFrom = 70;
 
   // One set of text styles so every card reads the same.
-  static const TextStyle title = TextStyle(
-    color: Colors.white,
+  static TextStyle title(BuildContext context) => TextStyle(
+    color: AppPalette.of(context).ink,
     fontSize: 16,
     fontWeight: FontWeight.w700,
   );
-  static const TextStyle label = TextStyle(color: Colors.white70, fontSize: 12);
-  static const TextStyle caption = TextStyle(
-    color: Colors.white60,
-    fontSize: 11.5,
-  );
-  static const TextStyle value = TextStyle(
-    color: Colors.white,
+  static TextStyle label(BuildContext context) =>
+      TextStyle(color: AppPalette.of(context).muted, fontSize: 12);
+  static TextStyle caption(BuildContext context) =>
+      TextStyle(color: AppPalette.of(context).muted, fontSize: 11.5);
+  static TextStyle value(BuildContext context) => TextStyle(
+    color: AppPalette.of(context).ink,
     fontSize: 16,
     fontWeight: FontWeight.w600,
   );
-  static const TextStyle note = TextStyle(
-    color: Colors.white54,
-    fontSize: 10.5,
-  );
+  static TextStyle note(BuildContext context) =>
+      TextStyle(color: AppPalette.of(context).muted, fontSize: 10.5);
 
   static ({String label, Color color}) status(double m) {
     if (m < dryBelow) return (label: 'Dry', color: Colors.orange);
-    if (m < wetFrom) return (label: 'Optimal', color: Colors.greenAccent);
+    if (m < wetFrom) return (label: 'Optimal', color: Color(0xFF23875D));
     return (label: 'Wet', color: Colors.lightBlueAccent);
   }
 
-  static BoxDecoration panel() => BoxDecoration(
-    gradient: LinearGradient(
-      colors: [Colors.teal, Colors.black.withValues(alpha: 0.5)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: Colors.teal.withValues(alpha: 0.3), width: 1),
-    boxShadow: const [
-      BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
-    ],
-  );
+  static BoxDecoration panel(BuildContext context) =>
+      AppPalette.of(context).panel;
 
   static String ago(Duration d) {
     if (d.inMinutes < 1) return 'just now';

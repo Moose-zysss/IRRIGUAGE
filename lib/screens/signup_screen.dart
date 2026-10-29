@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../config/app_messages.dart';
 import '../services/auth_service.dart';
@@ -184,8 +185,6 @@ class _TermsCheckbox extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final VoidCallback onOpenTerms;
 
-  static const Color _teal = Color(0xFF2E9E9E);
-
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -195,7 +194,7 @@ class _TermsCheckbox extends StatelessWidget {
           child: Checkbox(
             value: accepted,
             onChanged: (value) => onChanged(value ?? false),
-            activeColor: _teal,
+            activeColor: AppPalette.of(context).accent,
           ),
         ),
         const SizedBox(width: 4),
@@ -204,17 +203,20 @@ class _TermsCheckbox extends StatelessWidget {
             onTap: () => onChanged(!accepted),
             child: Text.rich(
               TextSpan(
-                style: const TextStyle(fontSize: 12, color: Colors.black87),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppPalette.of(context).ink,
+                ),
                 children: [
                   const TextSpan(text: 'I agree to the '),
                   WidgetSpan(
                     child: GestureDetector(
                       onTap: onOpenTerms,
-                      child: const Text(
+                      child: Text(
                         'Terms & Conditions',
                         style: TextStyle(
                           fontSize: 12,
-                          color: _teal,
+                          color: AppPalette.of(context).accent,
                           fontWeight: FontWeight.w500,
                           decoration: TextDecoration.underline,
                         ),

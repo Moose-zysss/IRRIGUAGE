@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_info.dart';
@@ -31,12 +32,12 @@ class VersionScreen extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
+                    Text(
                       AppInfo.version,
                       style: TextStyle(
                         fontSize: 36,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                         height: 1,
                       ),
                     ),
@@ -45,14 +46,14 @@ class VersionScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         'Build ${AppInfo.buildNumber}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white70,
+                          color: AppPalette.of(context).muted,
                         ),
                       ),
                     ),
                     const Spacer(),
-                    const _Chip('Latest', Colors.greenAccent),
+                    _Chip('Latest', AppPalette.of(context).accent),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -64,8 +65,8 @@ class VersionScreen extends StatelessWidget {
                     icon: const Icon(Icons.copy_rounded, size: 18),
                     label: const Text('Copy version info'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
+                      foregroundColor: AppPalette.of(context).ink,
+                      side: BorderSide(color: AppPalette.of(context).muted),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -75,7 +76,7 @@ class VersionScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           const AppSectionLabel('Reading version numbers'),
-          const AppGlassCard(
+          AppGlassCard(
             child: Column(
               children: [
                 _Rule(
@@ -83,23 +84,23 @@ class VersionScreen extends StatelessWidget {
                   '2.0.0',
                   'Large changes. You may need to do something after updating.',
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 _Rule(
                   'MINOR',
                   '1.2.0',
                   'New features. Everything you already use keeps working.',
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 _Rule('PATCH', '1.1.1', 'Bug fixes and small tweaks.'),
                 SizedBox(height: 14),
-                AppDivider(),
-                SizedBox(height: 12),
+                const AppDivider(),
+                const SizedBox(height: 12),
                 Text(
                   'The build number goes up with every build, even when the '
                   'version stays the same.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white70,
+                    color: AppPalette.of(context).muted,
                     height: 1.4,
                   ),
                 ),
@@ -134,27 +135,30 @@ class _ReleaseCard extends StatelessWidget {
             children: [
               Text(
                 'v${note.version}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: AppPalette.of(context).ink,
                 ),
               ),
               const SizedBox(width: 8),
-              if (isLatest) const _Chip('Latest', Colors.greenAccent),
+              if (isLatest) _Chip('Latest', AppPalette.of(context).accent),
               const Spacer(),
               Text(
                 note.date,
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppPalette.of(context).muted,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             note.summary,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Colors.white70,
+              color: AppPalette.of(context).muted,
               height: 1.4,
             ),
           ),
@@ -169,14 +173,17 @@ class _ReleaseCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 78, child: _tag(note.changes[i].type)),
+                  SizedBox(
+                    width: 78,
+                    child: _tag(context, note.changes[i].type),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       note.changes[i].text,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                         height: 1.4,
                       ),
                     ),
@@ -189,12 +196,12 @@ class _ReleaseCard extends StatelessWidget {
     );
   }
 
-  Widget _tag(ChangeType type) {
+  Widget _tag(BuildContext context, ChangeType type) {
     switch (type) {
       case ChangeType.added:
-        return const Align(
+        return Align(
           alignment: Alignment.topLeft,
-          child: _Chip('NEW', Colors.greenAccent),
+          child: _Chip('NEW', AppPalette.of(context).accent),
         );
       case ChangeType.improved:
         return const Align(
@@ -254,10 +261,10 @@ class _Rule extends StatelessWidget {
           width: 64,
           child: Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: Colors.greenAccent,
+              color: AppPalette.of(context).accent,
               letterSpacing: 0.8,
             ),
           ),
@@ -268,14 +275,14 @@ class _Rule extends StatelessWidget {
               children: [
                 TextSpan(
                   text: '$example  ',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: AppPalette.of(context).ink,
                   ),
                 ),
                 TextSpan(
                   text: body,
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppPalette.of(context).muted),
                 ),
               ],
             ),

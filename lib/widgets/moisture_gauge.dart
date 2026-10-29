@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class MoistureGauge extends StatelessWidget {
   final double averageMoisture;
@@ -12,38 +13,20 @@ class MoistureGauge extends StatelessWidget {
     this.radius = 70,
   });
 
-  Color _gaugeColor(double value) {
-    if (value < 30) return Colors.orange;
-    if (value < 70) return Colors.green;
-    return Colors.blue;
+  Color _gaugeColor(BuildContext context, double value) {
+    if (value < 30) return AppPalette.of(context).warning;
+    if (value < 70) return AppPalette.of(context).success;
+    return AppPalette.of(context).info;
   }
 
   @override
   Widget build(BuildContext context) {
     final value = averageMoisture.clamp(0.0, 100.0);
-    final gaugeColor = _gaugeColor(value);
+    final gaugeColor = _gaugeColor(context, value);
     final strokeWidth = radius * 0.12;
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.teal.withOpacity(1.00),
-            Colors.black.withOpacity(0.50),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.teal.withOpacity(0.3), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: AppPalette.of(context).panel,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -54,10 +37,10 @@ class MoistureGauge extends StatelessWidget {
               children: [
                 Text(
                   'Average Soil Moisture',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: Colors.white70,
+                    color: AppPalette.of(context).muted,
                   ),
                 ),
               ],
@@ -76,7 +59,9 @@ class MoistureGauge extends StatelessWidget {
                     child: CircularProgressIndicator(
                       value: value / 100,
                       strokeWidth: strokeWidth,
-                      backgroundColor: Colors.white.withOpacity(0.3),
+                      backgroundColor: AppPalette.of(
+                        context,
+                      ).surface.withValues(alpha: 0.3),
                       valueColor: AlwaysStoppedAnimation<Color>(gaugeColor),
                     ),
                   ),
@@ -88,14 +73,16 @@ class MoistureGauge extends StatelessWidget {
                       style: TextStyle(
                         fontSize: radius * 0.71,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppPalette.of(context).ink,
                       ),
                     ),
                     Text(
                       '%',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withOpacity(0.7),
+                        color: AppPalette.of(
+                          context,
+                        ).ink.withValues(alpha: 0.7),
                       ),
                     ),
                   ],

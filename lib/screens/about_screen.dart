@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../config/app_info.dart';
 import '../widgets/app_ui.dart';
@@ -19,18 +20,22 @@ class AboutScreen extends StatelessWidget {
           const _Identity(),
           const SizedBox(height: 28),
           const AppSectionLabel('What it is'),
-          const AppGlassCard(
+          AppGlassCard(
             child: Text(
               'Irrigauge reads soil moisture and turns the pump on when the soil '
               'gets too dry. You choose the moisture level and how long the pump '
               'runs. The app shows what the sensors are reading and keeps a '
               'history, so you can adjust as you learn what your plants need.',
-              style: TextStyle(fontSize: 14, color: Colors.white, height: 1.5),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppPalette.of(context).ink,
+                height: 1.5,
+              ),
             ),
           ),
           const SizedBox(height: 24),
           const AppSectionLabel('In the app'),
-          const AppGlassCard(
+          AppGlassCard(
             child: Column(
               children: [
                 _Feature(
@@ -38,19 +43,19 @@ class AboutScreen extends StatelessWidget {
                   'Dashboard',
                   'Current soil moisture and irrigation status.',
                 ),
-                SizedBox(height: 14),
+                const SizedBox(height: 14),
                 _Feature(
                   Icons.tune_rounded,
                   'Threshold',
                   'Set the moisture level that starts watering, and how long the pump runs.',
                 ),
-                SizedBox(height: 14),
+                const SizedBox(height: 14),
                 _Feature(
                   Icons.history,
                   'History',
                   'Look back at past readings.',
                 ),
-                SizedBox(height: 14),
+                const SizedBox(height: 14),
                 _Feature(
                   Icons.notifications_active_outlined,
                   'Notifications',
@@ -61,10 +66,10 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           const AppSectionLabel('How it works'),
-          const AppGlassCard(child: _HowItWorks()),
+          AppGlassCard(child: const _HowItWorks()),
           const SizedBox(height: 24),
           const AppSectionLabel('Connecting'),
-          const AppGlassCard(
+          AppGlassCard(
             child: Column(
               children: [
                 _Feature(
@@ -72,7 +77,7 @@ class AboutScreen extends StatelessWidget {
                   'Bluetooth',
                   'A direct link when you’re near the gateway. No internet needed.',
                 ),
-                SizedBox(height: 14),
+                const SizedBox(height: 14),
                 _Feature(
                   Icons.cloud_outlined,
                   'Remote',
@@ -116,7 +121,10 @@ class AboutScreen extends StatelessWidget {
           Center(
             child: Text(
               '© ${DateTime.now().year} ${AppInfo.appName}. All rights reserved.',
-              style: const TextStyle(fontSize: 12, color: Colors.white54),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppPalette.of(context).muted,
+              ),
             ),
           ),
         ],
@@ -138,48 +146,51 @@ class _Identity extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.black.withValues(alpha: 0.2),
-            border: Border.all(color: Colors.white24),
+            color: AppPalette.of(context).surface,
+            border: Border.all(color: AppPalette.of(context).muted),
           ),
           child: Image.asset(
             'assets/logo.png',
             fit: BoxFit.contain,
             errorBuilder:
-                (_, __, ___) =>
-                    const Icon(Icons.water_drop, color: Colors.white, size: 44),
+                (_, __, ___) => Icon(
+                  Icons.water_drop,
+                  color: AppPalette.of(context).ink,
+                  size: 44,
+                ),
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           AppInfo.appName,
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: AppPalette.of(context).ink,
             letterSpacing: 0.5,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           AppInfo.tagline,
-          style: TextStyle(fontSize: 14, color: Colors.white70),
+          style: TextStyle(fontSize: 14, color: AppPalette.of(context).muted),
         ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: AppPalette.of(context).surface,
             borderRadius: BorderRadius.circular(30),
             border: Border.all(
-              color: Colors.greenAccent.withValues(alpha: 0.6),
+              color: AppPalette.of(context).accent.withValues(alpha: 0.6),
             ),
           ),
-          child: const Text(
+          child: Text(
             'Version ${AppInfo.version}',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: Colors.greenAccent,
+              color: AppPalette.of(context).accent,
               letterSpacing: 0.3,
             ),
           ),
@@ -209,18 +220,18 @@ class _Feature extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: AppPalette.of(context).ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 body,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: Colors.white70,
+                  color: AppPalette.of(context).muted,
                   height: 1.4,
                 ),
               ),
@@ -271,7 +282,9 @@ class _HowItWorks extends StatelessWidget {
                         child: Container(
                           width: 2,
                           margin: const EdgeInsets.symmetric(vertical: 4),
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppPalette.of(
+                            context,
+                          ).ink.withValues(alpha: 0.2),
                         ),
                       ),
                   ],
@@ -288,18 +301,18 @@ class _HowItWorks extends StatelessWidget {
                       children: [
                         Text(
                           steps[i].$2,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: AppPalette.of(context).ink,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           steps[i].$3,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Colors.white70,
+                            color: AppPalette.of(context).muted,
                             height: 1.4,
                           ),
                         ),

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../config/app_messages.dart';
 import '../services/auth_service.dart';
@@ -38,7 +39,9 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     setState(() => _isLoading = true);
     String phoneNumber = _phoneController.text.trim();
     if (!phoneNumber.startsWith('+')) {
-      AppNotice.warning('Enter the phone number with country code, e.g., +639*********.');
+      AppNotice.warning(
+        'Enter the phone number with country code, e.g., +639*********.',
+      );
       setState(() => _isLoading = false);
       return;
     }
@@ -145,12 +148,12 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                             height: 120,
                             fit: BoxFit.contain,
                           ),
-                          const Text(
+                          Text(
                             'Irrigauge',
                             style: TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: AppPalette.of(context).ink,
                             ),
                           ),
                           const SizedBox(height: 30),
@@ -174,7 +177,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                                         ? 'Code sent to your phone'
                                         : 'Enter your phone number',
                                     style: TextStyle(
-                                      color: Colors.grey.shade600,
+                                      color: AppPalette.of(context).muted,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -209,7 +212,9 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                                             style: TextStyle(
                                               color:
                                                   _resendTimer == 0
-                                                      ? const Color(0xFF2E9E9E)
+                                                      ? AppPalette.of(
+                                                        context,
+                                                      ).accent
                                                       : Colors.grey,
                                             ),
                                           ),

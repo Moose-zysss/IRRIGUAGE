@@ -4,6 +4,7 @@
 // The text itself lives in terms_screen.dart and privacy_screen.dart.
 
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import 'app_ui.dart';
 
@@ -72,11 +73,14 @@ class LegalDocumentScreen extends StatelessWidget {
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'Last updated ${LegalInfo.lastUpdated}',
-                style: TextStyle(fontSize: 12, color: Colors.white60),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppPalette.of(context).muted,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -114,10 +118,10 @@ class _SectionView extends StatelessWidget {
       children: [
         Text(
           '$number. ${section.title}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: AppPalette.of(context).ink,
           ),
         ),
         const SizedBox(height: 8),
@@ -151,8 +155,8 @@ class _PointRow extends StatelessWidget {
             child: Container(
               width: 4,
               height: 4,
-              decoration: const BoxDecoration(
-                color: Colors.white54,
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).muted,
                 shape: BoxShape.circle,
               ),
             ),
@@ -163,9 +167,9 @@ class _PointRow extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: '${point.lead} ',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppPalette.of(context).ink,
                     ),
                   ),
                   TextSpan(text: point.text),

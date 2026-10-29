@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/history_provider.dart';
@@ -72,14 +73,17 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                   children: [
                     IconButton(
                       tooltip: 'Back',
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: AppPalette.of(context).ink,
+                      ),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Readings',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppPalette.of(context).ink,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
@@ -97,8 +101,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                     IconButton(
                       tooltip: 'Previous day',
                       icon: const Icon(Icons.chevron_left),
-                      color: Colors.white,
-                      disabledColor: Colors.white24,
+                      color: AppPalette.of(context).ink,
+                      disabledColor: AppPalette.of(context).muted,
                       onPressed:
                           _offset < maxOffset
                               ? () => setState(() => _offset++)
@@ -114,8 +118,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                             children: [
                               Text(
                                 period.title,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: AppPalette.of(context).ink,
                                   fontSize: 17,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -125,16 +129,16 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                                 children: [
                                   Text(
                                     period.subtitle,
-                                    style: const TextStyle(
-                                      color: Colors.white60,
+                                    style: TextStyle(
+                                      color: AppPalette.of(context).muted,
                                       fontSize: 12,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(
+                                  Icon(
                                     Icons.calendar_today,
                                     size: 12,
-                                    color: Colors.white60,
+                                    color: AppPalette.of(context).muted,
                                   ),
                                 ],
                               ),
@@ -146,8 +150,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                     IconButton(
                       tooltip: 'Next day',
                       icon: const Icon(Icons.chevron_right),
-                      color: Colors.white,
-                      disabledColor: Colors.white24,
+                      color: AppPalette.of(context).ink,
+                      disabledColor: AppPalette.of(context).muted,
                       onPressed:
                           _offset > 0 ? () => setState(() => _offset--) : null,
                     ),
@@ -177,8 +181,6 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     );
   }
 
-  static const Color _menuInk = Color(0xFF0F3D3D);
-
   static const Map<_PumpFilter, String> _filterLabels = {
     _PumpFilter.all: 'All readings',
     _PumpFilter.on: 'Pump on',
@@ -192,12 +194,14 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     return PopupMenuButton<_PumpFilter>(
       tooltip: 'Filter readings',
       initialValue: _filter,
-      color: _menuInk,
+      color: AppPalette.of(context).surface,
       elevation: 6,
       offset: const Offset(0, 44),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+        side: BorderSide(
+          color: AppPalette.of(context).ink.withValues(alpha: 0.25),
+        ),
       ),
       onSelected: (v) => setState(() => _filter = v),
       itemBuilder:
@@ -212,17 +216,20 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                       width: 24,
                       child:
                           f == _filter
-                              ? const Icon(
+                              ? Icon(
                                 Icons.check,
                                 size: 18,
-                                color: Colors.greenAccent,
+                                color: AppPalette.of(context).accent,
                               )
                               : null,
                     ),
                     Text(
                       _filterLabels[f]!,
                       style: TextStyle(
-                        color: f == _filter ? Colors.greenAccent : Colors.white,
+                        color:
+                            f == _filter
+                                ? AppPalette.of(context).accent
+                                : AppPalette.of(context).ink,
                         fontSize: 14,
                         fontWeight:
                             f == _filter ? FontWeight.w700 : FontWeight.w500,
@@ -236,19 +243,25 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
         constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.35),
+          color: AppPalette.of(context).surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          border: Border.all(
+            color: AppPalette.of(context).ink.withValues(alpha: 0.35),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.filter_list, size: 18, color: Colors.white),
+            Icon(
+              Icons.filter_list,
+              size: 18,
+              color: AppPalette.of(context).ink,
+            ),
             const SizedBox(width: 8),
-            const Text(
+            Text(
               'Show:',
               style: TextStyle(
-                color: Colors.white70,
+                color: AppPalette.of(context).muted,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -256,13 +269,17 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
             const SizedBox(width: 6),
             Text(
               _filterLabels[_filter]!,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: AppPalette.of(context).ink,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const Icon(Icons.arrow_drop_down, size: 24, color: Colors.white),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 24,
+              color: AppPalette.of(context).ink,
+            ),
           ],
         ),
       ),
@@ -277,7 +294,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: AppPalette.of(context).muted),
         ),
         if (action != null)
           Center(
@@ -285,7 +302,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
               onPressed: action,
               child: Text(
                 actionLabel ?? 'Try again',
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: AppPalette.of(context).ink),
               ),
             ),
           ),
@@ -303,10 +320,10 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
       );
     }
     if (st.loading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(
           strokeWidth: 2.5,
-          color: Colors.white70,
+          color: AppPalette.of(context).muted,
         ),
       );
     }
@@ -356,7 +373,10 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
               _filter == _PumpFilter.all
                   ? '${records.length} readings, newest first. Pump on in $pumpCount.'
                   : '${shown.length} of ${records.length} readings',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(
+                color: AppPalette.of(context).muted,
+                fontSize: 12,
+              ),
             ),
           ),
         ),
@@ -386,7 +406,9 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+          bottom: BorderSide(
+            color: AppPalette.of(context).ink.withValues(alpha: 0.1),
+          ),
         ),
       ),
       child: Row(
@@ -406,8 +428,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
               children: [
                 Text(
                   HistoryStyle.windowLabel(r),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppPalette.of(context).ink,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
@@ -424,8 +446,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                     if (r.humidity != null)
                       Text(
                         'Humidity ${r.humidity!.round()}%',
-                        style: const TextStyle(
-                          color: HistoryStyle.humidity,
+                        style: TextStyle(
+                          color: HistoryStyle.humidity(context),
                           fontSize: 11,
                         ),
                       ),
@@ -438,19 +460,19 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                         ),
                       ),
                     if (r.pumpActive)
-                      const Row(
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.water_drop,
                             size: 11,
-                            color: HistoryStyle.pump,
+                            color: HistoryStyle.pump(context),
                           ),
                           SizedBox(width: 3),
                           Text(
                             'Pump on',
                             style: TextStyle(
-                              color: HistoryStyle.pump,
+                              color: HistoryStyle.pump(context),
                               fontSize: 11,
                             ),
                           ),
@@ -466,8 +488,8 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
             children: [
               Text(
                 '${r.averageMoisture.round()}%',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppPalette.of(context).ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
@@ -479,12 +501,12 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                     Icon(
                       delta > 0 ? Icons.arrow_upward : Icons.arrow_downward,
                       size: 11,
-                      color: Colors.white60,
+                      color: AppPalette.of(context).muted,
                     ),
                     Text(
                       '${delta.abs().round()}',
-                      style: const TextStyle(
-                        color: Colors.white60,
+                      style: TextStyle(
+                        color: AppPalette.of(context).muted,
                         fontSize: 11,
                       ),
                     ),

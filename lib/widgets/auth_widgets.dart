@@ -4,6 +4,7 @@
 // identical and each screen only contains what is specific to it.
 
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import 'custom_text_field.dart';
 import 'foreground_card.dart';
@@ -56,12 +57,12 @@ class AuthScaffold extends StatelessWidget {
                             height: 120,
                             fit: BoxFit.contain,
                           ),
-                          const Text(
+                          Text(
                             'Irrigauge',
                             style: TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: AppPalette.of(context).ink,
                             ),
                           ),
                           const SizedBox(height: 30),
@@ -73,9 +74,9 @@ class AuthScaffold extends StatelessWidget {
                                 children: [
                                   Text(
                                     title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 32,
-                                      color: Colors.teal,
+                                      color: AppPalette.of(context).accent,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -83,7 +84,7 @@ class AuthScaffold extends StatelessWidget {
                                   Text(
                                     subtitle,
                                     style: TextStyle(
-                                      color: Colors.grey.shade600,
+                                      color: AppPalette.of(context).muted,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -180,7 +181,7 @@ class AuthOrDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = Expanded(
-      child: Divider(color: Colors.grey.shade300, thickness: 1),
+      child: Divider(color: AppPalette.of(context).border, thickness: 1),
     );
     return Row(
       children: [
@@ -189,7 +190,7 @@ class AuthOrDivider extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             'OR',
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+            style: TextStyle(color: AppPalette.of(context).muted, fontSize: 12),
           ),
         ),
         line,
@@ -222,8 +223,8 @@ class GoogleSignInButton extends StatelessWidget {
         ),
         label: const Text('Continue with Google'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.black87,
-          side: BorderSide(color: Colors.grey.shade300),
+          foregroundColor: AppPalette.of(context).ink,
+          side: BorderSide(color: AppPalette.of(context).border),
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),

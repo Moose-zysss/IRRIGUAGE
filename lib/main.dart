@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/app_info.dart';
+import 'theme/app_theme.dart';
 import 'providers/connection_service.dart';
 import 'providers/history_provider.dart';
 import 'providers/sensor_provider.dart';
@@ -53,6 +54,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ThemeController(prefs)),
         ChangeNotifierProvider(create: (_) => ThresholdProvider(prefs)),
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
         ChangeNotifierProxyProvider<ThresholdProvider, SensorProvider>(
@@ -70,32 +72,47 @@ class MyApp extends StatelessWidget {
                   ),
         ),
       ],
-      child: MaterialApp(
-        scaffoldMessengerKey: appMessengerKey,
-        navigatorKey: appNavigatorKey,
-        // One app-wide status bar for no internet / slow internet / device lost.
+      child: Consumer<ThemeController>(
         builder:
-            (context, child) => ConnectionStatusOverlay(
-              child: child ?? const SizedBox.shrink(),
+            (context, appearance, _) => MaterialApp(
+              scaffoldMessengerKey: appMessengerKey,
+              navigatorKey: appNavigatorKey,
+              // One app-wide status bar for no internet / slow internet / device lost.
+              builder: (context, child) {
+                final isLight =
+                    Theme.of(context).brightness == Brightness.light;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: Colors.transparent,
+                    statusBarIconBrightness:
+                        isLight ? Brightness.dark : Brightness.light,
+                    statusBarBrightness:
+                        isLight ? Brightness.light : Brightness.dark,
+                    systemNavigationBarIconBrightness:
+                        isLight ? Brightness.dark : Brightness.light,
+                  ),
+                  child: ConnectionStatusOverlay(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                );
+              },
+              debugShowCheckedModeBanner: false,
+              title: AppInfo.appName,
+              theme: AppTheme.forAppearance(appearance.appearance),
+              themeAnimationDuration: const Duration(milliseconds: 200),
+              home: const SplashScreen(),
+              routes: {
+                '/home': (context) {
+                  final user = FirebaseAuth.instance.currentUser;
+                  assert(user != null, 'No user logged in');
+                  return DashboardScreen(user: user!);
+                },
+                '/history': (context) => const HistoryScreen(),
+                '/threshold': (context) => const ThresholdScreen(),
+                '/connection': (context) => const ConnectionScreen(),
+              },
             ),
-        debugShowCheckedModeBanner: false,
-        title: AppInfo.appName,
-        theme: ThemeData(
-          fontFamily: 'Poppins',
-          scaffoldBackgroundColor: Colors.transparent,
-          primarySwatch: Colors.teal,
-        ),
-        home: const SplashScreen(),
-        routes: {
-          '/home': (context) {
-            final user = FirebaseAuth.instance.currentUser;
-            assert(user != null, 'No user logged in');
-            return DashboardScreen(user: user!);
-          },
-          '/history': (context) => const HistoryScreen(),
-          '/threshold': (context) => const ThresholdScreen(),
-          '/connection': (context) => const ConnectionScreen(),
-        },
       ),
     );
   }
