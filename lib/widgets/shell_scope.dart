@@ -1,9 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Placed around the swipeable pages in MainNavigationScreen.
-/// Widgets that belong to the fixed "shell" (header + background) check this
-/// and render nothing when they are inside a swipeable page, so the header and
-/// background stay put while only the content slides.
+/// Marks pages that share the navigation screen's header and background.
 class ShellScope extends InheritedWidget {
   const ShellScope({super.key, required super.child});
 

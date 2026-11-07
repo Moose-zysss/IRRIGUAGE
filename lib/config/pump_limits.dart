@@ -1,9 +1,5 @@
-/// Single source of truth for the pump-duration range.
-///
-/// Used by the sliders, the preset dialog, the providers and the BLE command,
-/// so the UI can never show a value the gateway would reject or change.
-/// The firmware accepts up to 900 s (BleProto.maxDurationS); the app
-/// deliberately keeps a lower ceiling. Raise [max] here to allow more.
+/// The app uses the same pump duration limits for controls, presets and
+/// Bluetooth commands. The firmware allows up to 900 seconds.
 class PumpLimits {
   PumpLimits._();
 

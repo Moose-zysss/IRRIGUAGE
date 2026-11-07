@@ -42,7 +42,6 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const Spacer(flex: 3),
-              // Custom white button with gradient text
               SizedBox(
                 width: 260,
                 child: ElevatedButton(
@@ -76,7 +75,7 @@ class WelcomeScreen extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                         color:
                             Colors
-                                .white, // This color is overridden by ShaderMask
+                                .white,
                       ),
                     ),
                   ),

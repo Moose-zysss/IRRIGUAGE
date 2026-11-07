@@ -5,9 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/connection_service.dart';
 import '../providers/sensor_provider.dart';
 
-/// Shows a red bar when the connection to the device is LOST unexpectedly.
-/// It stays quiet when the user disconnected or signed out on purpose, and
-/// when nobody is signed in (Welcome / Sign-in screens).
+/// Reports unexpected device disconnects during a signed-in session.
 class ConnectionAwareWidget extends StatefulWidget {
   final Widget child;
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
@@ -39,7 +37,8 @@ class _ConnectionAwareWidgetState extends State<ConnectionAwareWidget> {
           if (!_snackBarShowing) {
             _snackBarShowing = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              // Re-check: the state may have changed before this frame.
+              // Check the connection again after the frame before displaying
+              // the notice.
               if (_snackBarShowing) _showPersistentSnackBar();
             });
           }
@@ -62,7 +61,6 @@ class _ConnectionAwareWidgetState extends State<ConnectionAwareWidget> {
           children: const [
             Icon(Icons.wifi_off, color: Colors.white),
             SizedBox(width: 8),
-            // The dashboard shows "--" while disconnected, not old values.
             Expanded(child: Text('Disconnected – live data unavailable')),
           ],
         ),
@@ -70,8 +68,7 @@ class _ConnectionAwareWidgetState extends State<ConnectionAwareWidget> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(days: 365),
-        // The old "Retry" only showed a message and never reconnected, so it
-        // is a plain dismiss now. It stays hidden until the link recovers.
+        // Keep the dismissed warning hidden until the connection recovers.
         action: SnackBarAction(
           label: 'Dismiss',
           textColor: Colors.white,

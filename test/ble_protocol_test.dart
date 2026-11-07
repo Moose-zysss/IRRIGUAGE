@@ -9,12 +9,12 @@ List<int> _live({
   int flags = 3,
   List<int> m = const [40, 55, 0xFF],
   int hum = 60,
-  int pf = 0x09, // pump1 on, config rev 1
+  int pf = 0x09, // Pump 1 active with settings revision 1.
   int age = 4,
   List<int> seq = const [10, 11, 12],
   int rssi = -90,
   int snr = 7,
-  int temp = 253, // 25.3 C
+  int temp = 253, // Raw tenths representing 25.3 °C.
 }) {
   final b = ByteData(19);
   b.setUint8(0, ver);
@@ -59,7 +59,7 @@ void main() {
       final s = LiveSnapshot.parse(_live());
       expect(s.moisture1, 40);
       expect(s.moisture2, 55);
-      expect(s.moisture3, isNull); // 0xFF = not reporting, NOT 0
+      expect(s.moisture3, isNull); // The gateway uses 0xFF for a missing sensor.
       expect(s.humidity, 60);
       expect(s.pump1, isTrue);
       expect(s.pump2, isFalse);
@@ -106,7 +106,7 @@ void main() {
       final s = LiveSnapshot.parse(_live(m: const [101, 100, 0], hum: 200));
       expect(s.moisture1, isNull);
       expect(s.moisture2, 100);
-      expect(s.moisture3, 0); // a real 0 % reading stays a real 0
+      expect(s.moisture3, 0);
       expect(s.humidity, isNull);
     });
 
@@ -118,7 +118,7 @@ void main() {
     test('invalid or impossible temperature becomes null', () {
       expect(LiveSnapshot.parse(_live(temp: 0x7FFF)).temperature, isNull);
       expect(LiveSnapshot.parse(_live(temp: 2000)).temperature, isNull);
-      expect(LiveSnapshot.parse(_live(temp: 0)).temperature, 0.0); // real 0 C
+      expect(LiveSnapshot.parse(_live(temp: 0)).temperature, 0.0);
     });
 
     test('legacy 17-byte packet still parses, without temperature', () {
@@ -303,7 +303,7 @@ void main() {
       expect(
         a.add([1, 6, 0, 1, 0, ..._record(9999, 1, 1, 1)]),
         isFalse,
-      ); // other request
+      ); // Reply belongs to another request.
       expect(a.add([1, 5, 0xFF, 0, 1, 7, 0, 2, 0]), isTrue);
       expect(a.complete, isTrue);
       expect(a.total, 7);
@@ -368,13 +368,13 @@ void main() {
     test('9-byte records carry a temperature', () {
       final a = HistoryAssembler(5);
       a.add([
-        1, 5, 0, 2, 1, //
+        1, 5, 0, 2, 1,
         ..._record9(1000, 40, 55, 1, 253),
         ..._record9(1600, 42, 50, 0, 0x7FFF),
       ]);
       expect(a.records.length, 2);
       expect(a.records[0].averageTemperature, 25.3);
-      expect(a.records[1].averageTemperature, isNull); // 0x7FFF = no reading
+      expect(a.records[1].averageTemperature, isNull); // Missing temperature marker.
     });
 
     test('7-byte (old firmware) records have no temperature', () {
@@ -394,9 +394,9 @@ void main() {
     test('pump flag uses only the three pump bits', () {
       final a = HistoryAssembler(5);
       a.add([
-        1, 5, 0, 3, 0, //
-        ..._record(1000, 40, 55, 0x04), // pump 3
-        ..._record(1600, 40, 55, 0x08), // config revision bit, not a pump
+        1, 5, 0, 3, 0,
+        ..._record(1000, 40, 55, 0x04), // Pump 3 is active.
+        ..._record(1600, 40, 55, 0x08), // Settings revision bit only.
         ..._record(2200, 40, 55, 0x00),
       ]);
       expect(a.records.map((r) => r.pumpOn).toList(), [true, false, false]);
@@ -420,12 +420,12 @@ void main() {
     test('malformed summary and too-short pages throw', () {
       final a = HistoryAssembler(5);
       expect(
-        () => a.add([1, 5, 0xFF, 0, 1, 7, 0]), // summary must be 9 bytes
+        () => a.add([1, 5, 0xFF, 0, 1, 7, 0]), // A complete summary needs nine bytes.
         throwsA(isA<BleProtocolException>()),
       );
       expect(() => a.add([1, 5, 0]), throwsA(isA<BleProtocolException>()));
       expect(
-        () => a.add([2, 5, 0, 0, 0]), // wrong protocol version
+        () => a.add([2, 5, 0, 0, 0]), // Unsupported protocol version.
         throwsA(isA<BleProtocolException>()),
       );
     });

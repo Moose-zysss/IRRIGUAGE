@@ -8,7 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../config/app_messages.dart';
 import '../providers/connection_service.dart';
 
-/// Error with a message that is safe to show to the user.
+/// An authentication error with a message suitable for display.
 class AuthFailure implements Exception {
   static const String badCredentials = 'bad-credentials';
   static const String other = 'other';
@@ -22,7 +22,7 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
-/// Singleton: one Google initialisation, one place that writes `users/{uid}`.
+/// Shares Google sign-in state and writes profiles to `users/{uid}`.
 class AuthService {
   static final AuthService _instance = AuthService._();
 
@@ -35,17 +35,15 @@ class AuthService {
 
   Future<void>? _googleInit;
 
-  /// Initialises Google Sign-In once. authenticate() always waits for it.
+  /// Waits for Google Sign-In setup before starting authentication.
   Future<void> _ensureGoogleInit() {
     return _googleInit ??= _googleSignIn.initialize().catchError((Object e) {
-      _googleInit = null; // allow a retry next time
+      _googleInit = null; // Retry initialization on the next sign-in.
       throw e;
     });
   }
 
-  // ------------------------------------------------------------ Google
-
-  /// Returns null when the user cancels. Throws [AuthFailure] otherwise.
+  /// Returns null on cancellation and throws [AuthFailure] if sign-in fails.
   Future<User?> signInWithGoogle() async {
     try {
       await _ensureGoogleInit();
@@ -78,8 +76,6 @@ class AuthService {
       throw const AuthFailure('Google sign-in failed. Please try again later.');
     }
   }
-
-  // ------------------------------------------------------------- Email
 
   Future<User> signInWithEmail(String email, String password) async {
     try {
@@ -119,9 +115,7 @@ class AuthService {
     }
   }
 
-  // ------------------------------------------------------------- Phone
-
-  /// Used by the OTP screen (manual code entry and Android auto-retrieval).
+  /// Handles both a code entered by the user and a code retrieved by Android.
   Future<User?> signInWithPhoneCredential(
     PhoneAuthCredential credential,
   ) async {
@@ -169,10 +163,8 @@ class AuthService {
     }
   }
 
-  // -------------------------------------------------------- Session
-
-  /// Signs out of Google and Firebase and drops the paired device, so the
-  /// next account on this phone never inherits it.
+  /// Signs out of both services and clears the device pairing before another
+  /// account signs in.
   Future<void> signOut() async {
     ConnectionService().disconnect(byUser: true);
     try {
@@ -188,10 +180,8 @@ class AuthService {
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  // ----------------------------------------------------------- Helpers
-
-  /// Creates / updates `users/{uid}` for EVERY sign-in method. A Firestore
-  /// problem is logged but never blocks the sign-in.
+  /// Updates the profile after sign-in. A failed profile write is logged
+  /// separately from authentication.
   Future<void> _safeUpdateUserData(User user) async {
     try {
       final userRef = FirebaseFirestore.instance
@@ -220,13 +210,14 @@ class AuthService {
     }
   }
 
-  /// Safe, user-facing message for a Firebase error (phone screen etc.).
+  /// Converts a Firebase error to a message the screen can display.
   AuthFailure describe(FirebaseAuthException e) => _fromFirebase(e);
 
   AuthFailure _fromFirebase(FirebaseAuthException e) {
     debugPrint('Firebase auth error: ${e.code} ${e.message}');
     switch (e.code) {
-      // With email-enumeration protection Firebase reports all three the same.
+      // Firebase groups these errors when email enumeration protection is
+      // enabled.
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':

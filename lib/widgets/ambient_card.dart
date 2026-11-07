@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// One container holding both ambient readings, side by side:
-/// humidity (left) and temperature (right).
+/// Shows humidity and air temperature side by side.
 class AmbientCard extends StatelessWidget {
   final double humidity;
   final bool humidityValid;
-  final double temperature; // degrees Celsius
+  final double temperature; // Degrees Celsius.
   final bool temperatureValid;
 
   const AmbientCard({
@@ -15,8 +14,6 @@ class AmbientCard extends StatelessWidget {
     required this.temperature,
     required this.temperatureValid,
   });
-
-  // ---- status helpers -----------------------------------------------------
 
   static String _humidityStatus(double v) {
     if (v < 30) return 'Dry Air';
@@ -122,7 +119,7 @@ class _Metric extends StatelessWidget {
   final bool valid;
   final String unit;
   final int decimals;
-  final double min; // bar range
+  final double min;
   final double max;
   final String statusText;
   final Color color;

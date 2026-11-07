@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/app_ui.dart';
 
-/// Help & user guide: Device / App / Troubleshooting.
-/// [initialTab] lets other screens deep-link (e.g. 2 = Troubleshooting).
+/// [initialTab] opens a specific help topic. Index 2 opens troubleshooting.
 class HelpScreen extends StatelessWidget {
   final int initialTab;
 
@@ -57,10 +56,6 @@ class _HelpTabs extends StatelessWidget {
     );
   }
 }
-
-// ====================================================================
-// Tab 1 – Device
-// ====================================================================
 
 class _DeviceGuide extends StatelessWidget {
   const _DeviceGuide();
@@ -160,10 +155,6 @@ class _DeviceGuide extends StatelessWidget {
   }
 }
 
-// ====================================================================
-// Tab 2 – App
-// ====================================================================
-
 class _AppGuide extends StatelessWidget {
   const _AppGuide();
 
@@ -250,10 +241,6 @@ class _AppGuide extends StatelessWidget {
   }
 }
 
-// ====================================================================
-// Tab 3 – Troubleshooting
-// ====================================================================
-
 class _TroubleshootingGuide extends StatelessWidget {
   const _TroubleshootingGuide();
 
@@ -327,10 +314,6 @@ class _TroubleshootingGuide extends StatelessWidget {
     );
   }
 }
-
-// ====================================================================
-// Shared pieces
-// ====================================================================
 
 class _GuideScroll extends StatelessWidget {
   final List<Widget> children;

@@ -1,7 +1,4 @@
-// lib/widgets/connection_actions.dart
-//
-// Connect / disconnect flows used by the header, Settings and the status bar,
-// so all three behave and read exactly the same.
+// Connection actions shared by settings, the header and the status bar.
 
 import 'package:flutter/material.dart';
 
@@ -14,7 +11,8 @@ import 'connection_screen.dart';
 class ConnectionActions {
   ConnectionActions._();
 
-  /// Works from anywhere (status bar, snackbar action) via the root navigator.
+  /// Uses the root navigator so a snackbar or status action can open the
+  /// connection screen.
   static void openConnectScreen() {
     appNavigatorKey.currentState?.push(
       MaterialPageRoute(builder: (_) => const ConnectionScreen()),
@@ -33,7 +31,8 @@ class ConnectionActions {
     );
     if (!ok) return;
 
-    // byUser: true, so the app does not report this as a lost connection.
+    // Mark the disconnect as intentional so it doesn't trigger a lost-link
+    // warning.
     ConnectionService().disconnect(byUser: true);
     AppNotice.info(
       AppMessages.disconnected,

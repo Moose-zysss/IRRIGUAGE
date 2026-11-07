@@ -1,7 +1,4 @@
-// lib/widgets/auth_widgets.dart
-//
-// Building blocks shared by the Sign In and Sign Up screens, so the two stay
-// identical and each screen only contains what is specific to it.
+// Form controls shared by sign-in and sign-up.
 
 import 'package:flutter/material.dart';
 
@@ -12,12 +9,11 @@ import 'gradient_button.dart';
 
 const Color _authTeal = Color(0xFF2E9E9E);
 
-/// Quick format check used before calling Firebase.
+/// Checks the email format before submitting it to Firebase.
 bool looksLikeEmail(String value) => value.contains('@') && value.contains('.');
 
-/// Page frame: gradient background, logo and app name, then a white card with
-/// a title, a subtitle and [children]. Scrolls on small screens and when the
-/// keyboard is open; centers vertically on tall ones.
+/// Centers the form when space allows and scrolls when the keyboard or screen
+/// size limits its height.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
@@ -106,7 +102,7 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// Password input with its own show / hide toggle.
+/// Password field with a visibility toggle.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
@@ -145,7 +141,6 @@ class _PasswordFieldState extends State<PasswordField> {
   }
 }
 
-/// The main call to action (SIGN IN / SIGN UP).
 class AuthSubmitButton extends StatelessWidget {
   const AuthSubmitButton({
     super.key,
@@ -173,7 +168,6 @@ class AuthSubmitButton extends StatelessWidget {
   }
 }
 
-/// "—— OR ——" separator between the form and the Google button.
 class AuthOrDivider extends StatelessWidget {
   const AuthOrDivider({super.key});
 
@@ -198,8 +192,7 @@ class AuthOrDivider extends StatelessWidget {
   }
 }
 
-/// Full-width "Continue with Google" button. Pass `null` to disable it (for
-/// example while another request is running).
+/// Pass a null callback to disable Google sign-in while a request is running.
 class GoogleSignInButton extends StatelessWidget {
   const GoogleSignInButton({super.key, required this.onPressed});
 
@@ -232,7 +225,7 @@ class GoogleSignInButton extends StatelessWidget {
   }
 }
 
-/// "Already have an account?  Sign In" / "Don't have an account?  Sign Up".
+/// Link between the sign-in and sign-up screens.
 class AuthSwitchRow extends StatelessWidget {
   const AuthSwitchRow({
     super.key,

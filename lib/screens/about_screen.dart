@@ -232,7 +232,7 @@ class _Feature extends StatelessWidget {
   }
 }
 
-/// Measure → Compare → Water, as a simple three-step flow.
+/// Shows how a moisture reading leads to a watering decision.
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 

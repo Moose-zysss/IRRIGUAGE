@@ -1,5 +1,3 @@
-// lib/widgets/terms_screen.dart
-
 import 'package:flutter/material.dart';
 
 import 'legal_document_screen.dart';

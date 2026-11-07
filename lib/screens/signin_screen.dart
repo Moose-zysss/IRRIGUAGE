@@ -30,10 +30,8 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  // ------------------------------------------------------------ actions
-
-  /// Runs [action] with the loading state on. Shows [fallbackError] for
-  /// anything that is not an [AuthFailure]; ignores taps while busy.
+  /// Ignores repeat taps while [action] runs. Unexpected errors use
+  /// [fallbackError].
   Future<void> _run(
     Future<void> Function() action, {
     required String fallbackError,
@@ -67,8 +65,8 @@ class _SignInScreenState extends State<SignInScreen> {
     } on AuthFailure catch (e) {
       if (!mounted) return;
       if (e.code == AuthFailure.badCredentials) {
-        // Wrong password, unknown user and invalid-credential look the same
-        // to Firebase, so always offer the reset helper.
+        // Firebase can return the same error for an unknown account and a wrong
+        // password. Offer password reset in either case.
         _offerPasswordReset(email);
       } else {
         AppNotice.error(e.message);
@@ -82,11 +80,10 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _signInWithGoogle() => _run(() async {
     final user = await _authService.signInWithGoogle();
-    // null = the user cancelled: nothing to report.
     if (user != null) _goToApp();
   }, fallbackError: 'Google sign-in failed. Try again.');
 
-  /// "Forgot Password?" link: uses whatever is typed in the email field.
+  /// Starts password reset with the email entered in the form.
   Future<void> _onForgotPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
@@ -100,7 +97,6 @@ class _SignInScreenState extends State<SignInScreen> {
     await _sendResetEmail(email);
   }
 
-  /// Offered after a failed sign-in.
   Future<void> _offerPasswordReset(String email) async {
     final send = await AppDialog.confirm(
       context,
@@ -111,7 +107,6 @@ class _SignInScreenState extends State<SignInScreen> {
     if (send && mounted) await _sendResetEmail(email);
   }
 
-  /// One reset flow for both entry points above.
   Future<void> _sendResetEmail(String email) => _run(() async {
     await _authService.resetPassword(email);
     if (!mounted) return;
@@ -126,7 +121,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   void _goToApp() {
     if (!mounted) return;
-    // Clear Welcome / Sign-in so Back can't return to them.
+    // Remove the welcome and sign-in screens from the back stack.
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
@@ -145,8 +140,6 @@ class _SignInScreenState extends State<SignInScreen> {
       MaterialPageRoute(builder: (_) => const SignUpScreen()),
     );
   }
-
-  // -------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {

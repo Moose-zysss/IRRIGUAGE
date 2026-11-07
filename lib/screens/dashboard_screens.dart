@@ -31,17 +31,17 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  /// Shortest time the skeleton stays up once shown, so data that arrives
-  /// instantly does not cause a flash.
+  /// Minimum time to show placeholders so a quick response doesn't cause a
+  /// flash.
   static const Duration _minSkeleton = Duration(milliseconds: 600);
 
-  /// Longest wait for the first data. After this the real cards show their own
-  /// "--" state instead of an endless shimmer (e.g. a gateway that stays quiet).
+  /// After this timeout, show the cards with missing readings even if the
+  /// gateway hasn't answered.
   static const Duration _maxSkeleton = Duration(seconds: 8);
 
   late final SensorProvider _sensor;
   bool _loading = false;
-  bool _gaveUp = false; // hit the time limit during the current load
+  bool _gaveUp = false;
   DateTime? _shownAt;
   Timer? _holdTimer;
   Timer? _maxTimer;
@@ -49,9 +49,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    // SensorProvider.isLoading is true from choosing a data source (remote or
-    // Bluetooth) until its first answer, and again while a Bluetooth link is
-    // being re-established. It is false when no device is connected.
+    // The provider also enters its loading state when it reconnects over
+    // Bluetooth.
     _sensor = context.read<SensorProvider>()..addListener(_sync);
     if (_sensor.isLoading) {
       _loading = true;
@@ -65,13 +64,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _sync();
   }
 
-  /// Keeps the skeleton in step with the provider.
   void _sync() {
     if (!mounted) return;
 
     final providerLoading = _sensor.isLoading;
     if (!providerLoading) {
-      _gaveUp = false; // next load gets a fresh time limit
+      _gaveUp = false;
       _maxTimer?.cancel();
       _maxTimer = null;
     }
@@ -117,8 +115,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const AppHeader(),
           const SizedBox(height: 16),
 
-          // Tight spacing, and FittedBox scales the whole page down if it is
-          // still taller than the screen, so it always fits without scrolling.
           Expanded(
             child: SafeArea(
               top: false,
@@ -144,21 +140,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ------------------------------------------------------------
-  // CONTENT
-  //
-  // The real cards are always part of the layout, but stay invisible (and
-  // untouchable) while loading. They decide the size of each slot, so every
-  // skeleton is exactly as big as the card that replaces it and nothing moves
-  // when the data arrives. Their values are only revealed once loading ends.
-  // ------------------------------------------------------------
+  // Keep the cards in the layout so each placeholder has the same size as the
+  // card it replaces.
 
   Widget _buildContent(bool loading) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Moisture gauge (compact)
         _SkeletonSlot(
           loading: loading,
           skeleton: const _GaugeSkeleton(),
@@ -175,7 +164,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Soil moisture sensors (3 cards in a row)
         _sectionTitle('Soil Moisture Sensors'),
         const SizedBox(height: 8),
         _SkeletonSlot(
@@ -220,7 +208,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Humidity + temperature in ONE container
         _sectionTitle('Ambient Conditions'),
         const SizedBox(height: 8),
         _SkeletonSlot(
@@ -241,7 +228,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-/// Section title. Always real: it is static, so it never needs a placeholder.
 Widget _sectionTitle(String title) {
   return Text(
     title,
@@ -254,15 +240,8 @@ Widget _sectionTitle(String title) {
   );
 }
 
-// ==============================================================
-// SKELETON SLOT
-// ==============================================================
-
-/// Shows [skeleton] while [loading], then cross-fades to [child].
-///
-/// [child] is always laid out (so the slot always has the real card's size)
-/// but is invisible, ignores touches and is hidden from screen readers until
-/// loading ends. The skeleton fills the slot exactly.
+/// Sizes the placeholder from [child] and disables interaction with the hidden
+/// card during loading.
 class _SkeletonSlot extends StatelessWidget {
   const _SkeletonSlot({
     required this.loading,
@@ -315,15 +294,6 @@ class _SkeletonSlot extends StatelessWidget {
   }
 }
 
-// ==============================================================
-// SKELETON SHAPES
-//
-// Each one mirrors the inside of its real card (header, value ring, status
-// pill, progress bar ...), so the placeholder reads as the same card. They
-// fill whatever size the slot has, so they also follow narrow screens.
-// ==============================================================
-
-/// Average moisture card: title on top, big ring below.
 class _GaugeSkeleton extends StatelessWidget {
   const _GaugeSkeleton();
 
@@ -337,13 +307,10 @@ class _GaugeSkeleton extends StatelessWidget {
             child: SkeletonPanel(
               radius: 26,
               padding: const EdgeInsets.fromLTRB(16, 19, 16, 19),
-              // The ring takes whatever height is left, so the placeholder
-              // can never be taller than its card.
               child: const Column(
                 children: [
                   SkeletonBox(width: 170, height: 14),
                   SizedBox(height: 12),
-                  // Ring: radius 66 + stroke.
                   Expanded(child: Center(child: _FittedCircle(maxSize: 146))),
                 ],
               ),
@@ -355,8 +322,7 @@ class _GaugeSkeleton extends StatelessWidget {
   }
 }
 
-/// The three sensor cards share ONE shimmer, so the shine sweeps across the
-/// whole row in a single pass.
+/// Share the animation so the highlight moves across all three cards together.
 class _SensorRowSkeleton extends StatelessWidget {
   const _SensorRowSkeleton();
 
@@ -378,7 +344,6 @@ class _SensorRowSkeleton extends StatelessWidget {
   }
 }
 
-/// One sensor card: icon + title, ring, then dot + status pill at the bottom.
 class _SensorPanelSkeleton extends StatelessWidget {
   const _SensorPanelSkeleton();
 
@@ -397,7 +362,6 @@ class _SensorPanelSkeleton extends StatelessWidget {
             ],
           ),
           SizedBox(height: 8),
-          // Ring: takes the remaining height, capped at 80.
           Expanded(child: Center(child: _FittedCircle(maxSize: 80))),
           SizedBox(height: 8),
           Row(
@@ -414,7 +378,6 @@ class _SensorPanelSkeleton extends StatelessWidget {
   }
 }
 
-/// Humidity | Temperature in one card.
 class _AmbientSkeleton extends StatelessWidget {
   const _AmbientSkeleton();
 
@@ -449,12 +412,10 @@ class _AmbientHalfSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Gaps are proportional spacers (28 : 14 : 10) instead of fixed heights,
-    // so they shrink with the card and the column cannot overflow.
+    // Scale the gaps with the card height to avoid overflow on small screens.
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // icon + label
         Row(
           children: [
             SkeletonBox.circle(size: 14),
@@ -463,21 +424,18 @@ class _AmbientHalfSkeleton extends StatelessWidget {
           ],
         ),
         Spacer(flex: 28),
-        // value + unit
         SkeletonBox(width: 96, height: 22, radius: 8),
         Spacer(flex: 14),
-        // progress bar
         SkeletonBox(height: 6, radius: 3),
         Spacer(flex: 10),
-        // status pill
         SkeletonBox(width: 60, height: 21, radius: 11),
       ],
     );
   }
 }
 
-/// A circle that is [maxSize] across, or smaller when the space it is given
-/// is narrower or shorter, so the ring placeholder never overflows its card.
+/// Fits a circular placeholder within both available dimensions, up to
+/// [maxSize].
 class _FittedCircle extends StatelessWidget {
   const _FittedCircle({required this.maxSize});
 

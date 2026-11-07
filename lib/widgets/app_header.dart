@@ -12,7 +12,7 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Inside the swipeable pages the shell already shows one fixed header.
+    // The navigation screen already displays the shared header.
     if (ShellScope.isActive(context)) return const SizedBox.shrink();
 
     final statusBarHeight = MediaQuery.of(context).padding.top;

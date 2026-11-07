@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Moving "shine" over skeleton placeholders.
-///
-/// Wrap a group of [SkeletonBox] / [SkeletonPanel] widgets in ONE [Shimmer]
-/// so the highlight sweeps across the whole group in sync, instead of every
-/// box animating on its own.
-///
-/// Place in `lib/widgets/shimmer.dart`.
+/// Wrap related placeholders in one [Shimmer] so their highlights move
+/// together.
 class Shimmer extends StatefulWidget {
   final Widget child;
   final Duration period;
 
-  /// Colour of the moving highlight (defaults to the app's light teal).
+  /// Color of the animated highlight.
   final Color highlight;
 
   const Shimmer({
@@ -64,9 +59,9 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Slides the gradient from fully off the left edge to fully off the right.
+/// Moves the highlight across the full width of the placeholder.
 class _SlideGradient extends GradientTransform {
-  final double t; // 0..1
+  final double t; // Animation progress from zero to one.
 
   const _SlideGradient(this.t);
 
@@ -76,7 +71,7 @@ class _SlideGradient extends GradientTransform {
   }
 }
 
-/// A plain placeholder block (bar, pill or circle).
+/// Placeholder for a bar, pill or circle.
 class SkeletonBox extends StatelessWidget {
   final double? width;
   final double height;
@@ -110,7 +105,7 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-/// A placeholder card that stands in for a glass container.
+/// Placeholder sized for a card.
 class SkeletonPanel extends StatelessWidget {
   final Widget child;
   final double? height;

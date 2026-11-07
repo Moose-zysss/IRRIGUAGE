@@ -1,5 +1,3 @@
-// lib/widgets/privacy_screen.dart
-
 import 'package:flutter/material.dart';
 
 import 'legal_document_screen.dart';

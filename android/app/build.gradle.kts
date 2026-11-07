@@ -24,7 +24,6 @@ android {
     }
 
     kotlinOptions {
-        // Still works, but we can set it without deprecation warning
         jvmTarget = "1.8"
     }
 
@@ -45,6 +44,5 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
 
-    // Required for core library desugaring
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -15,11 +15,8 @@ import '../widgets/history_style.dart';
 import '../widgets/period_loader.dart';
 import 'readings_screen.dart';
 
-/// Line colour for temperature. Kept here so the screen compiles without
-/// changes to HistoryStyle; move it there if you prefer one palette file.
 const Color _temperatureColor = Color(0xFFD64545);
 
-/// Series that can be toggled on the chart.
 enum _Series { moisture, humidity, temperature }
 
 String _formatTemp(double v) => '${v.toStringAsFixed(1)}°C';
@@ -33,11 +30,11 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   ChartRange _range = ChartRange.day;
-  int _offset = 0; // 0 = current period, 1 = the one before, ...
+  int _offset = 0; // Number of periods before the current one.
   bool _showMoisture = true;
   bool _showHumidity = true;
   bool _showTemperature = true;
-  bool _showStats = false; // summary is hidden until the chart card is tapped
+  bool _showStats = false;
   PageController _pages = PageController();
 
   @override
@@ -46,7 +43,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
-  // ------------------------------------------------------------ actions
   void _setRange(ChartRange r) {
     if (r == _range) return;
     final old = _pages;
@@ -68,7 +64,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _toggle(_Series s) {
-    // Error prevention: never allow an empty chart.
+    // Keep at least one chart series visible.
     final visible = [_showMoisture, _showHumidity, _showTemperature];
     if (visible[s.index] && visible.where((v) => v).length == 1) return;
     setState(() {
@@ -96,7 +92,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // -------------------------------------------------------------- build
   @override
   Widget build(BuildContext context) {
     return GradientBackground(
@@ -107,18 +102,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: SafeArea(
               top: false,
-              bottom: false, // the nav bar space is reserved explicitly below
+              bottom: false,
               child: Consumer<HistoryProvider>(
                 builder:
                     (ctx, p, _) => RefreshIndicator(
                       onRefresh: p.refresh,
                       child: LayoutBuilder(
                         builder: (ctx, c) {
-                          // Roomy screens: the chart card fills what is left
-                          // so everything fits, with a gap above the nav bar.
-                          // Small screens: fixed chart height, page scrolls.
-                          // Space taken by the floating nav bar (~72) + system
-                          // gesture inset + a small gap above it.
+                          // Let the chart fill the available height on large
+                          // screens and scroll on smaller screens.
                           final reserve =
                               72.0 + MediaQuery.of(ctx).viewPadding.bottom + 20;
                           final fits = c.maxHeight - reserve >= 480;
@@ -159,7 +151,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // ----------------------------------------------------------- now card
   Widget _buildNowCard(HistoryProvider p) {
     final latest = p.latest;
     final now = DateTime.now();
@@ -225,8 +216,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ],
                 ),
               ),
-              // Humidity and temperature stacked: narrow, so it never pushes
-              // the moisture value off small screens.
+              // Stack the air readings to leave room for moisture on narrow
+              // screens.
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -255,7 +246,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             '${latest.pumpActive ? ' Pump was on.' : ''}',
             style: HistoryStyle.caption,
           ),
-          // Offline explains missing data better than "check the gateway".
+          // Show the network status when offline so the user can distinguish it
+          // from missing gateway data.
           if (p.isStale && !p.fromCache)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -288,8 +280,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: content,
           ),
           const Divider(color: Colors.white24, height: 1),
-          // Clear, labelled entry to the list of readings (replaces the bell,
-          // which looked like a notifications button).
           Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -347,12 +337,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // --------------------------------------------------------- chart card
   Widget _buildChartCard(HistoryProvider p, {bool fill = false}) {
     final period = ChartPeriod(_range, _offset);
     final maxOffset = ChartPeriod.maxOffsetFor(_range);
-    // Tapping the card shows / hides the summary. Taps on the buttons and the
-    // legend toggles are handled by those widgets and do not reach this.
+    // Tapping the card toggles its summary. The buttons and legend handle their
+    // own taps.
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => setState(() => _showStats = !_showStats),
@@ -362,7 +351,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // One compact header: previous / title / next / (latest) / range menu.
             Row(
               children: [
                 _navButton(
@@ -411,8 +399,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: 6),
 
-            // Swipe right = earlier (page 0 is the newest, shown at the right).
-            // The chart grows with the screen; the stats float over its bottom.
+            // Page zero is the newest period. Swipe right to see earlier
+            // readings.
             _chartBox(
               fill: fill,
               child: Stack(
@@ -479,8 +467,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            // Always-visible hint, so the tap target is discoverable even where
-            // the chart itself swallows touches (tooltips).
+            // Keep a separate summary control available when the chart handles
+            // taps for tooltips.
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -503,7 +491,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  /// Fills the remaining card height when [fill], otherwise a fixed height.
+  /// Uses the available height when [fill] is set.
   Widget _chartBox({required bool fill, required Widget child}) =>
       fill ? Expanded(child: child) : SizedBox(height: 230, child: child);
 
@@ -521,7 +509,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  /// Hour / Day / Week / Month as a small drop-down instead of a full-width switch.
   Widget _rangeMenu() {
     const labels = {
       ChartRange.hour: 'Hour',
@@ -584,7 +571,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  /// Short legend. Moisture and humidity double as on/off toggles.
+  /// Tap a legend item to toggle its series.
   Widget _buildLegend() {
     return Wrap(
       spacing: 14,
@@ -677,9 +664,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   );
 }
 
-// ===================================================================
-// One page of the chart (one hour / day / week / month)
-// ===================================================================
 class _ChartPage extends StatelessWidget {
   const _ChartPage({
     required this.period,
@@ -695,7 +679,7 @@ class _ChartPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The user's own irrigation threshold, drawn as a reference line.
+    // Draw the configured threshold alongside the moisture readings.
     final threshold = context.select<ThresholdProvider, double>(
       (p) => p.irrigationThreshold,
     );
@@ -753,8 +737,7 @@ class _ChartPage extends StatelessWidget {
     );
   }
 
-  /// X axis = minutes since the start of the period, so every day, week and
-  /// month starts at the left edge and runs to the right.
+  /// Measure time in minutes from the start of the selected period.
   Widget _buildChart(List<ChartBucket> buckets, double threshold) {
     final now = DateTime.now();
     final maxX = period.spanMinutes;
@@ -782,7 +765,7 @@ class _ChartPage extends StatelessWidget {
           breakLine();
           continue;
         }
-        // Small gaps stay connected; long gaps (data missing) break the line.
+        // Break the line across missing recording intervals.
         if (prevX != null && x - prevX! > gapMin) breakLine();
         spots.add(FlSpot(x, v));
         prevX = x;
@@ -814,9 +797,8 @@ class _ChartPage extends StatelessWidget {
             end: Alignment.bottomCenter,
           ),
         ),
-        // Points are hidden; only a reading with no neighbour to join keeps a
-        // dot, otherwise it would not be drawn at all. A touch still shows
-        // the point it lands on.
+        // Draw isolated readings as dots so they stay visible without a line
+        // segment.
         dotData: FlDotData(
           show: true,
           checkToShowDot: (spot, bar) {
@@ -837,7 +819,7 @@ class _ChartPage extends StatelessWidget {
       );
     }
 
-    // Pump bands (merge neighbouring slots).
+    // Combine adjacent pump intervals into one band.
     final bands = <VerticalRangeAnnotation>[];
     double? bs, be;
     for (final b in buckets.where((b) => b.pump)) {
@@ -870,7 +852,7 @@ class _ChartPage extends StatelessWidget {
     }
 
     final bars = <LineChartBarData>[];
-    final kinds = <_Series>[]; // parallel to `bars`
+    final kinds = <_Series>[]; // One entry per bar, in chart order.
     if (showMoisture) {
       bars.add(
         line(spotsFor((b) => b.moisture), HistoryStyle.moisture, fill: true),
@@ -881,8 +863,8 @@ class _ChartPage extends StatelessWidget {
       bars.add(line(spotsFor((b) => b.humidity), HistoryStyle.humidity));
       kinds.add(_Series.humidity);
     }
-    // Temperature (°C) shares the 0-100 axis; indoor / greenhouse readings
-    // (roughly 10-40 °C) fit without a second axis.
+    // Temperature uses degrees Celsius on the same axis as the percentage
+    // readings.
     if (showTemperature) {
       bars.add(line(spotsFor((b) => b.temperature), _temperatureColor));
       kinds.add(_Series.temperature);
@@ -1011,7 +993,7 @@ class _ChartPage extends StatelessWidget {
                 final s = spots[i];
                 final b = byX[s.x];
                 if (b == null) return null;
-                // Hour / day points are time slots, week / month points are days.
+                // Label short periods by time and longer periods by day.
                 final when =
                     (period.range == ChartRange.week ||
                             period.range == ChartRange.month)
@@ -1048,9 +1030,6 @@ class _ChartPage extends StatelessWidget {
   }
 }
 
-// ===================================================================
-// Summary of the selected period
-// ===================================================================
 class _StatsSection extends StatelessWidget {
   const _StatsSection({required this.period, required this.state});
 

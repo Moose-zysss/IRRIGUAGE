@@ -46,7 +46,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         verificationCompleted: (PhoneAuthCredential credential) async {
-          // Auto-retrieve and sign in (Android only)
+          // Android can verify the code without manual entry.
           await AuthService().signInWithPhoneCredential(credential);
           if (mounted) _navigateToMain();
         },

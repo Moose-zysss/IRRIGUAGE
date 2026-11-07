@@ -1,8 +1,5 @@
-// lib/screens/qr_scanner_screen.dart
-//
-// Full-screen camera scanner used only to read a Device ID.
-// Pops with the Device ID [String] on a valid Irrigauge QR, or null if the
-// user backs out.
+// Returns the scanned Irrigauge device ID, or null if the user closes the
+// scanner.
 
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -43,7 +40,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       }
     }
 
-    // Valid QR, but not ours: tell the user (throttled).
+    // Limit repeated warnings while the same unsupported code is in view.
     final now = DateTime.now();
     if (capture.barcodes.isNotEmpty &&
         now.difference(_lastErrorAt) > const Duration(seconds: 2)) {
@@ -105,7 +102,6 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 ),
           ),
 
-          // Dimmed overlay with a cut-out and teal corner brackets
           IgnorePointer(
             child: CustomPaint(
               size: Size.infinite,
@@ -113,7 +109,6 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
             ),
           ),
 
-          // Top bar
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -157,7 +152,6 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
             ),
           ),
 
-          // Hint / error pill under the frame
           Positioned(
             left: 24,
             right: 24,
@@ -262,7 +256,6 @@ class _ScanOverlayPainter extends CustomPainter {
     );
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(_radius));
 
-    // Dimmed backdrop with a transparent cut-out
     final dim =
         Path()
           ..fillType = PathFillType.evenOdd
@@ -270,7 +263,6 @@ class _ScanOverlayPainter extends CustomPainter {
           ..addRRect(rrect);
     canvas.drawPath(dim, Paint()..color = Colors.black.withValues(alpha: 0.6));
 
-    // Corner brackets
     final p =
         Paint()
           ..color = color
@@ -281,7 +273,6 @@ class _ScanOverlayPainter extends CustomPainter {
 
     final path =
         Path()
-          // top-left
           ..moveTo(rect.left, rect.top + _arm)
           ..lineTo(rect.left, rect.top + r)
           ..arcToPoint(
@@ -289,7 +280,6 @@ class _ScanOverlayPainter extends CustomPainter {
             radius: const Radius.circular(r),
           )
           ..lineTo(rect.left + _arm, rect.top)
-          // top-right
           ..moveTo(rect.right - _arm, rect.top)
           ..lineTo(rect.right - r, rect.top)
           ..arcToPoint(
@@ -297,7 +287,6 @@ class _ScanOverlayPainter extends CustomPainter {
             radius: const Radius.circular(r),
           )
           ..lineTo(rect.right, rect.top + _arm)
-          // bottom-right
           ..moveTo(rect.right, rect.bottom - _arm)
           ..lineTo(rect.right, rect.bottom - r)
           ..arcToPoint(
@@ -305,7 +294,6 @@ class _ScanOverlayPainter extends CustomPainter {
             radius: const Radius.circular(r),
           )
           ..lineTo(rect.right - _arm, rect.bottom)
-          // bottom-left
           ..moveTo(rect.left + _arm, rect.bottom)
           ..lineTo(rect.left + r, rect.bottom)
           ..arcToPoint(

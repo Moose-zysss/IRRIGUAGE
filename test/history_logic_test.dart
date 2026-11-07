@@ -54,7 +54,7 @@ void main() {
         'historyTimeStamp': ts,
         'averageMoisture': 30,
         'averageHumidity': 'n/a',
-        'pumpStatus': 5, // legacy bitmask
+        'pumpStatus': 5, // Older records used one bit per pump.
       })!;
       expect(r.humidity, isNull);
       expect(r.temperature, isNull);
@@ -70,7 +70,6 @@ void main() {
   });
 
   group('ChartPeriod', () {
-    // Wednesday 28 Oct 2026, 15:30
     final now = DateTime(2026, 10, 28, 15, 30);
 
     test('day', () {
@@ -90,7 +89,7 @@ void main() {
 
     test('week runs Monday to Sunday', () {
       final p = ChartPeriod(ChartRange.week, 0, now: now);
-      expect(p.start, DateTime(2026, 10, 26)); // Monday
+      expect(p.start, DateTime(2026, 10, 26));
       expect(p.start.weekday, DateTime.monday);
       expect(p.end, DateTime(2026, 11, 2));
       expect(ChartPeriod(ChartRange.week, 1, now: now).start,
@@ -126,10 +125,10 @@ void main() {
 
     test('averages records that share an hour', () {
       final buckets = buildBuckets([
-        // windows 10:00-10:10 and 10:10-10:20 -> same hour slot
+        // Both windows belong to the hour starting at 10.
         _rec(DateTime(2026, 10, 28, 10, 10), 40, h: 60, pump: true),
         _rec(DateTime(2026, 10, 28, 10, 20), 50),
-        // window 11:00-11:10 -> next slot
+        // The next window belongs to the hour starting at 11.
         _rec(DateTime(2026, 10, 28, 11, 10), 70, t: 28),
       ], period);
 
@@ -138,7 +137,7 @@ void main() {
       final first = buckets[0];
       expect(first.count, 2);
       expect(first.moisture, 45);
-      expect(first.humidity, 60); // averaged over the readings that had one
+      expect(first.humidity, 60); // Skip records without humidity.
       expect(first.temperature, isNull);
       expect(first.pump, isTrue);
       expect(first.start, DateTime(2026, 10, 28, 10));
@@ -154,7 +153,7 @@ void main() {
 
     test('a record that starts before the period is clamped to slot 0', () {
       final buckets = buildBuckets([
-        _rec(DateTime(2026, 10, 28, 0, 5), 33), // window starts 23:55 the day before
+        _rec(DateTime(2026, 10, 28, 0, 5), 33), // Window starts at 23:55 on the previous day.
       ], period);
       expect(buckets.length, 1);
       expect(buckets.first.start, DateTime(2026, 10, 28));

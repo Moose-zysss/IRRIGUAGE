@@ -1,4 +1,3 @@
-// lib/providers/connection_service.dart
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,8 +12,8 @@ class ConnectionService extends ChangeNotifier {
   String _connectedDeviceId = '';
   String _connectionMethod = '';
 
-  /// True when the last disconnect was the user's own action (Disconnect
-  /// button, sign-out). Used to avoid showing a "connection lost" warning.
+  /// Whether the user disconnected or signed out. The status bar only warns
+  /// about unexpected disconnects.
   bool _userDisconnected = false;
 
   bool get userDisconnected => _userDisconnected;
@@ -29,7 +28,7 @@ class ConnectionService extends ChangeNotifier {
 
   SharedPreferences? _prefs;
 
-  // Call this before using the service (e.g., in main())
+  // Load the saved connection before reading its settings.
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     _loadFromPrefs();
@@ -39,8 +38,8 @@ class ConnectionService extends ChangeNotifier {
     _isConnected = _prefs?.getBool('isConnected') ?? false;
     _connectedDeviceId = _prefs?.getString('connectedDeviceId') ?? '';
     _connectionMethod = _prefs?.getString('connectionMethod') ?? '';
-    // A Bluetooth link cannot survive an app restart. It must be re-established
-    // and re-verified on the connection screen, so never restore it as connected.
+    // After a restart, the user must connect again so the app can verify the
+    // gateway.
     if (_connectionMethod == 'bluetooth') {
       _isConnected = false;
       _connectedDeviceId = '';
@@ -67,8 +66,7 @@ class ConnectionService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [byUser] = true for deliberate disconnects. Unexpected losses (for
-  /// example the Bluetooth link failing) keep the default false.
+  /// Set [byUser] when the user chooses to disconnect.
   void disconnect({bool byUser = false}) {
     _userDisconnected = byUser;
     _isConnected = false;

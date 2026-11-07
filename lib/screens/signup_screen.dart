@@ -33,8 +33,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // ------------------------------------------------------------ actions
-
   void _openTerms() {
     Navigator.push(
       context,
@@ -49,15 +47,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  /// Both sign-up methods need the terms accepted first.
+  /// Require agreement to the terms for either sign-up method.
   bool _requireTerms() {
     if (_termsAccepted) return true;
     AppNotice.warning('Accept the Terms & Conditions to continue.');
     return false;
   }
 
-  /// Runs [action] with the loading state on. Shows [fallbackError] for
-  /// anything that is not an [AuthFailure]; ignores taps while busy.
+  /// Ignores repeat taps while [action] runs. Unexpected errors use
+  /// [fallbackError].
   Future<void> _run(
     Future<void> Function() action, {
     required String fallbackError,
@@ -94,8 +92,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!_requireTerms()) return;
 
     await _run(() async {
-      // Creates the account AND users/{uid}; a Firestore hiccup is logged,
-      // it no longer turns a successful sign-up into an error.
+      // Account creation can succeed even if the profile write fails. The
+      // service logs that error.
       await _authService.signUpWithEmail(email, password);
       _goToApp();
     }, fallbackError: AppMessages.generic);
@@ -106,7 +104,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     await _run(() async {
       final user = await _authService.signInWithGoogle();
-      // null = the user cancelled: nothing to report.
       if (user != null) _goToApp();
     }, fallbackError: 'Google sign-in failed. Try again.');
   }
@@ -124,8 +121,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
     AppNotice.success('Account created');
   }
-
-  // -------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -171,8 +166,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 }
 
-/// "I agree to the Terms & Conditions" row. Tapping the sentence toggles the
-/// checkbox; tapping the underlined link opens the full terms screen.
+/// Tapping the label changes the checkbox. The link opens the terms.
 class _TermsCheckbox extends StatelessWidget {
   const _TermsCheckbox({
     required this.accepted,

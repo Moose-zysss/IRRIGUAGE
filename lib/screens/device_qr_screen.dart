@@ -1,8 +1,5 @@
-// lib/screens/device_qr_screen.dart
-//
-// Generates a QR code containing the Device ID and connection info.
-// Scan it with the app's "Scan QR" button on another phone, or print it
-// and stick it on the device enclosure.
+// Encodes the device ID and connection details in a QR code for pairing from
+// another phone.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +11,7 @@ import '../widgets/gradient_background.dart';
 
 class DeviceQrScreen extends StatefulWidget {
   final String initialDeviceId;
-  final String initialMethod; // 'internet' | 'bluetooth'
+  final String initialMethod; // Either 'internet' or 'bluetooth'.
 
   const DeviceQrScreen({
     super.key,
@@ -113,7 +110,6 @@ class _DeviceQrScreenState extends State<DeviceQrScreen> {
                     padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
                     child: Column(
                       children: [
-                        // QR
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(

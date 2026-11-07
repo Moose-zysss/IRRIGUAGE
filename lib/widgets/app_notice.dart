@@ -1,22 +1,10 @@
-// lib/widgets/app_notice.dart
-//
-// ONE way to tell the user something. Pick by purpose, not by habit:
-//
-//   AppNotice.success / info / warning / error   transient feedback after an
-//        action (snackbar). Works without a BuildContext, so it is safe after
-//        an `await`, from a provider, or from a callback.
-//   AppBanner                                    a notice that stays inside a
-//        screen while its condition lasts (stale data, offline, not connected).
-//   ConnectionStatusOverlay                      app-wide link status
-//        (no internet, slow internet, device / Bluetooth lost).
-//   AppDialog.confirm / AppDialog.info (app_ui)   only when the user must
-//        decide or acknowledge something.
-//
-// Severity -> colour is defined once, here.
+// Use AppNotice for feedback after an action and AppBanner for conditions that
+// persist on one screen. ConnectionStatusOverlay handles link problems across
+// the app. Use AppDialog when the user needs to respond.
 
 import 'package:flutter/material.dart';
 
-/// Root keys. Wired up in main.dart (MaterialApp).
+/// Root keys attached to MaterialApp in main.dart.
 final GlobalKey<ScaffoldMessengerState> appMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -26,7 +14,7 @@ enum NoticeKind { success, info, warning, error }
 class AppNotice {
   AppNotice._();
 
-  /// Solid colour (snackbars, status bar).
+  /// Background color for snackbars and the status bar.
   static Color colorOf(NoticeKind kind) => switch (kind) {
     NoticeKind.success => const Color(0xFF2E9E9E),
     NoticeKind.info => const Color(0xFF4B5563),
@@ -34,7 +22,7 @@ class AppNotice {
     NoticeKind.error => const Color(0xFFD64545),
   };
 
-  /// Bright accent for tinted banners on the dark teal background.
+  /// Accent color for notices on dark backgrounds.
   static Color accentOf(NoticeKind kind) => switch (kind) {
     NoticeKind.success => Colors.greenAccent,
     NoticeKind.info => Colors.lightBlueAccent,
@@ -121,17 +109,16 @@ class AppNotice {
   }
 }
 
-/// In-screen notice that stays while its condition lasts. Same palette and
-/// icons as the snackbars, tinted for the dark glass screens.
+/// Shows a notice on the screen for as long as its condition applies.
 class AppBanner extends StatelessWidget {
   final NoticeKind kind;
   final String message;
   final IconData? icon;
 
-  /// Shows a small spinner instead of the icon (work in progress).
+  /// Replaces the icon with a progress indicator while an action is running.
   final bool busy;
 
-  /// Screens that scale their layout (Threshold) pass their factor.
+  /// Scale factor inherited from the surrounding screen layout.
   final double scale;
 
   const AppBanner({

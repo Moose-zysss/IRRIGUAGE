@@ -44,7 +44,7 @@ class _GradientBackgroundState extends State<GradientBackground>
 
   @override
   Widget build(BuildContext context) {
-    // Inside the swipeable pages the shell already draws one fixed background.
+    // Swipeable tabs share the navigation screen's fixed background.
     if (ShellScope.isActive(context)) return widget.child;
 
     return Container(
@@ -59,7 +59,6 @@ class _GradientBackgroundState extends State<GradientBackground>
       ),
       child: Stack(
         children: [
-          // Large top‑right glow
           AnimatedBuilder(
             animation: _slowController,
             builder:
@@ -77,7 +76,6 @@ class _GradientBackgroundState extends State<GradientBackground>
               ),
             ),
           ),
-          // Bottom‑left glow
           AnimatedBuilder(
             animation: _mediumController,
             builder:
@@ -95,7 +93,6 @@ class _GradientBackgroundState extends State<GradientBackground>
               ),
             ),
           ),
-          // Center soft glow
           AnimatedBuilder(
             animation: _fastController,
             builder:
@@ -113,7 +110,6 @@ class _GradientBackgroundState extends State<GradientBackground>
               ),
             ),
           ),
-          // BUBBLES
           _animatedBubble(
             controller: _slowController,
             top: 100,
@@ -168,7 +164,6 @@ class _GradientBackgroundState extends State<GradientBackground>
             moveX: 10,
             moveY: 6,
           ),
-          // Accent lines
           AnimatedBuilder(
             animation: _slowController,
             builder:
@@ -221,7 +216,6 @@ class _GradientBackgroundState extends State<GradientBackground>
               ),
             ),
           ),
-          // Main content
           widget.child,
         ],
       ),

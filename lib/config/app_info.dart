@@ -1,10 +1,5 @@
-/// Single source of truth for app identity and version history.
-///
-/// Keep [version] and [buildNumber] in sync with `pubspec.yaml`:
-///   version: 1.1.0+2   (=> version 1.1.0, build 2)
-///
-/// To publish a new release: bump the two constants, then add a new
-/// [ReleaseNote] at the TOP of [releaseNotes].
+/// Keep [version] and [buildNumber] in sync with `pubspec.yaml`. Add each
+/// release at the start of [releaseNotes].
 class AppInfo {
   AppInfo._();
 
@@ -16,7 +11,7 @@ class AppInfo {
 
   static String get fullVersion => '$version (build $buildNumber)';
 
-  /// Newest first.
+  /// Most recent release first.
   static const List<ReleaseNote> releaseNotes = [
     ReleaseNote(
       version: '1.1.0',

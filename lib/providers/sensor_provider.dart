@@ -1,5 +1,3 @@
-// lib/providers/sensor_provider.dart
-
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -17,53 +15,33 @@ class SensorProvider extends ChangeNotifier {
   final ThresholdProvider thresholdProvider;
   final HistoryProvider historyProvider;
 
-  // ============================================================
-  // SENSOR VALUES
-  // ============================================================
-
   double soilMoisture1 = 0.0;
   double soilMoisture2 = 0.0;
   double soilMoisture3 = 0.0;
   double humidity = 0.0;
-  double temperature = 0.0; // degrees Celsius
+  double temperature = 0.0; // Degrees Celsius.
 
-  // ============================================================
-  // ACTUAL PUMP STATES
-  //
-  // READ FROM sensors/{deviceId}:
-  // pump1_active, pump2_active, pump3_active
-  // ============================================================
+  // Pump states reported by the gateway in sensors/{deviceId}.
 
   bool pump1Active = false;
   bool pump2Active = false;
   bool pump3Active = false;
-
-  // ============================================================
-  // CONNECTION
-  // ============================================================
 
   bool isConnected = false;
   bool _hasEverConnected = false;
 
   bool get hasEverConnected => _hasEverConnected;
 
-  /// Waiting for the first data from the current source.
+  /// Waiting for a reading from the selected source.
   bool get isLoading => _awaitingFirstData;
 
   DateTime lastUpdated = DateTime.now();
 
-  // ============================================================
-  // DATA SOURCE / FRESHNESS
-  //
-  // 'remote'    = Firestore (a field is valid only once it has been received)
-  // 'bluetooth' = local BLE link to the gateway
-  // A sensor that is not reporting is invalid (shown as "--"), never a
-  // fake 0 %. isStale is only ever true for the Bluetooth source.
-  // ============================================================
+  // Readings come from Firestore or the local Bluetooth link. Track
+  // availability separately so zero remains a valid reading.
 
   String dataSource = 'none';
 
-  // Nothing is valid until a source actually delivers a value.
   bool sensor1Valid = false;
   bool sensor2Valid = false;
   bool sensor3Valid = false;
@@ -73,41 +51,31 @@ class SensorProvider extends ChangeNotifier {
 
   bool get isBluetoothSource => dataSource == 'bluetooth';
 
-  /// Remote source only: Firestore cannot reach the server (no internet), so
-  /// the dashboard shows no data instead of cached values.
+  /// Whether the dashboard is withholding cached readings because Firestore is
+  /// offline.
   bool isOffline = false;
   Timer? _offlineTimer;
 
-  /// Remote source only: the server IS reachable, but the device is not
-  /// delivering usable data (document missing / empty, or listener error).
-  /// Drives the "Device disconnected" status bar.
+  /// Whether the remote source failed to provide usable readings.
   bool remoteNoData = false;
 
-  /// True from the moment a data source is chosen until it delivers its first
-  /// answer: a server reading, "no data" or "offline" (remote), or the first
-  /// live snapshot (Bluetooth, which is also true again while the link is
-  /// being re-established). Drives the dashboard's skeleton loading. Never
-  /// true while no device is connected.
+  /// Loading ends when the remote source answers or reports a failure, or when
+  /// the first Bluetooth snapshot arrives.
   bool _awaitingFirstData = false;
 
-  /// Firestore must stay on its cache this long before we call it "offline",
-  /// so the brief cache-first snapshot at start-up does not flash the banner.
+  /// Allow time for a server response after Firestore sends its initial cached
+  /// snapshot.
   static const Duration _offlineGrace = Duration(seconds: 3);
 
   bool _bleListening = false;
 
-  /// Device the Firestore listener is currently attached to (remote source).
+  /// Device watched by the current Firestore subscription.
   String? _remoteDeviceId;
   StreamSubscription<LiveSnapshot>? _bleLiveSub;
   StreamSubscription<List<MoistureRecord>>? _bleHistorySub;
   Timer? _bleFreshTimer;
 
-  // ============================================================
-  // CALCULATED SENSOR INFORMATION
-  // ============================================================
-
-  // Average over the sensors that are actually reporting. With the remote
-  // source all three are always valid, so this equals the old /3 average.
+  // Average moisture across sensors with valid readings.
   double get averageMoisture {
     var sum = 0.0;
     var n = 0;
@@ -128,16 +96,8 @@ class SensorProvider extends ChangeNotifier {
 
   bool get anyPumpActive => pump1Active || pump2Active || pump3Active;
 
-  // ============================================================
-  // FIRESTORE
-  // ============================================================
-
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _firestoreSubscription;
-
-  // ============================================================
-  // NOTIFICATION
-  // ============================================================
 
   String? _lastNotificationDate;
 
@@ -154,10 +114,6 @@ class SensorProvider extends ChangeNotifier {
     _onConnectionChanged();
   }
 
-  // ============================================================
-  // CONNECTION CHANGE
-  // ============================================================
-
   void _onConnectionChanged() {
     final connectionService = ConnectionService();
 
@@ -169,22 +125,21 @@ class SensorProvider extends ChangeNotifier {
         _stopFirestoreListener();
         _startBleSource(deviceId);
       } else {
-        // ConnectionService notifies for unrelated reasons too. Without this
-        // guard every notification reset the sensors to "--" and re-subscribed.
+        // Other connection events can arrive while watching the same device.
+        // Keep its subscription and readings.
         if (_remoteDeviceId == deviceId && _firestoreSubscription != null) {
           return;
         }
         _stopBleSource(disconnectLink: true);
         _enterRemoteSource();
         _startFirestoreListener(deviceId);
-        _remoteDeviceId = deviceId; // after start: stop() clears it
+        _remoteDeviceId = deviceId; // Starting the listener clears the previous ID.
       }
     } else {
-      // _stopFirestoreListener() clears isConnected and the pump flags, so
-      // always notify; checking isConnected afterwards would never fire.
+      // Notify after stopping the listener so the dashboard clears its
+      // connection and pump indicators.
       _stopBleSource(disconnectLink: true);
       _stopFirestoreListener();
-      // Not connected to a gateway or a remote device: no data to show.
       dataSource = 'none';
       _awaitingFirstData = false;
       _markAllUnavailable(stale: false);
@@ -192,37 +147,30 @@ class SensorProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================================
-  // FIRESTORE LISTENER
-  //
-  // READS ONLY LIVE SENSOR DATA FROM sensors/{deviceId}.
-  // History is NOT written from the app any more: the gateway
-  // writes 10-minute averages to history/{deviceId}/records and
-  // HistoryProvider reads them.
-  // ============================================================
+  // The gateway writes history. This listener reads the current values from
+  // sensors/{deviceId}.
 
   void _startFirestoreListener(String deviceId) {
     _stopFirestoreListener();
 
-    // Point the history screen at the same device. Deferred: this can run
-    // while the widget tree is building (SensorProvider is created lazily),
-    // and setDevice() notifies listeners.
+    // Defer the history update because creating this provider during a build
+    // can notify other widgets.
     Future.microtask(() => historyProvider.setDevice(deviceId));
 
     final docRef = FirebaseFirestore.instance
         .collection('sensors')
         .doc(deviceId);
 
-    // Metadata changes tell us when Firestore loses / regains the server.
+    // Include metadata changes so a switch between cache and server triggers an
+    // update.
     _firestoreSubscription = docRef
         .snapshots(includeMetadataChanges: true)
         .listen(
           (snapshot) {
             if (snapshot.metadata.isFromCache) {
-              // Answered from the on-device cache: the server is not reachable.
               _offlineTimer ??= Timer(_offlineGrace, _enterOffline);
-              if (isOffline) return; // never show cached values while offline
-              if (!snapshot.exists) return; // empty cache, wait for the server
+              if (isOffline) return;
+              if (!snapshot.exists) return; // Wait for a server response if the cache is empty.
             } else {
               _offlineTimer?.cancel();
               _offlineTimer = null;
@@ -242,15 +190,13 @@ class SensorProvider extends ChangeNotifier {
               return;
             }
 
-            // A cached answer does not end loading: it can arrive within
-            // milliseconds and may be stale. Only the server's answer does
-            // (or the offline / no-data paths, which clear the flag).
+            // A cached snapshot can arrive before the server responds. Keep
+            // loading until the server answers or the offline timer expires.
             final endsLoading =
                 _awaitingFirstData && !snapshot.metadata.isFromCache;
             if (endsLoading) _awaitingFirstData = false;
             _updateFromSnapshot(data);
 
-            // The server answered; is there anything usable in the document?
             final noData = !_hasAnyValidReading;
             final noDataChanged = remoteNoData != noData;
             remoteNoData = noData;
@@ -262,8 +208,8 @@ class SensorProvider extends ChangeNotifier {
             } else if (noDataChanged) {
               notifyListeners();
             } else if (endsLoading) {
-              // Same data as the cached copy: still tell the dashboard that
-              // loading is over.
+              // The server confirmed the cached values. Update the loading
+              // indicator even if the readings match.
               notifyListeners();
             }
           },
@@ -278,10 +224,6 @@ class SensorProvider extends ChangeNotifier {
     debugPrint('Listening to sensors/$deviceId');
   }
 
-  // ============================================================
-  // STOP FIRESTORE LISTENER
-  // ============================================================
-
   void _stopFirestoreListener() {
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
@@ -293,21 +235,15 @@ class SensorProvider extends ChangeNotifier {
 
     isConnected = false;
 
-    // Keep last known sensor values.
-    // Pump values are reset because the app no longer has
-    // current confirmation of the physical pump state.
+    // Keep the last readings but clear pump states until the device confirms
+    // them again.
     pump1Active = false;
     pump2Active = false;
     pump3Active = false;
   }
 
-  // ============================================================
-  // NO REMOTE DATA
-  //
-  // Firestore gave nothing usable (document missing, empty, or the listener
-  // failed, e.g. permission denied). Show "--" / "No data" on the dashboard,
-  // exactly like the Bluetooth source does, instead of old or zero values.
-  // ============================================================
+  // Mark readings unavailable when the document is missing, empty or
+  // unreadable.
 
   void _enterOffline() {
     _offlineTimer = null;
@@ -317,26 +253,22 @@ class SensorProvider extends ChangeNotifier {
   }
 
   void _showNoRemoteData() {
-    _markAllUnavailable(stale: false); // isStale is Bluetooth-only
+    _markAllUnavailable(stale: false); // Only Bluetooth readings can be marked stale.
     isConnected = false;
-    // Offline is its own status; "no data" means the server was reachable.
+    // The dashboard reports a lost internet connection separately from missing
+    // device data.
     remoteNoData = !isOffline;
     _awaitingFirstData = false;
     notifyListeners();
   }
 
-  // ============================================================
-  // UPDATE SENSOR DATA
-  // ============================================================
-
   void _updateFromSnapshot(Map<String, dynamic> data) {
-    // A missing / unparsable field is "not reporting" (shown as "--"),
-    // never a fake 0 %.
+    // Treat missing or invalid fields as unavailable. Zero is a valid reading.
     final raw1 = _parseDoubleOrNull(data['sensor1_moisture']);
     final raw2 = _parseDoubleOrNull(data['sensor2_moisture']);
     final raw3 = _parseDoubleOrNull(data['sensor3_moisture']);
     final rawHum = _parseDoubleOrNull(data['humidity']);
-    // Firestore field is "Temperature" (capital T); fall back to lower case.
+    // Older documents may use a lowercase temperature field.
     final rawTemp = _parseDoubleOrNull(
       data['Temperature'] ?? data['temperature'],
     );
@@ -347,7 +279,7 @@ class SensorProvider extends ChangeNotifier {
     final newHumidity = rawHum ?? 0.0;
     final newTemperature = rawTemp ?? 0.0;
 
-    // Actual pump status from Firestore (never calculated from moisture).
+    // Use the pump states reported by the device.
     final newPump1 = _parseBool(data['pump1_active']);
     final newPump2 = _parseBool(data['pump2_active']);
     final newPump3 = _parseBool(data['pump3_active']);
@@ -372,12 +304,10 @@ class SensorProvider extends ChangeNotifier {
         pump2Active != newPump2 ||
         pump3Active != newPump3;
 
-    // Nothing changed.
     if (!sensorChanged && !pumpChanged) {
       return;
     }
 
-    // Save previous pump states before updating.
     final previousPump1 = pump1Active;
     final previousPump2 = pump2Active;
     final previousPump3 = pump3Active;
@@ -412,10 +342,6 @@ class SensorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ============================================================
-  // DOUBLE PARSER
-  // ============================================================
-
   double? _parseDoubleOrNull(dynamic value) {
     if (value is num) {
       return value.toDouble();
@@ -427,10 +353,6 @@ class SensorProvider extends ChangeNotifier {
 
     return null;
   }
-
-  // ============================================================
-  // BOOLEAN PARSER
-  // ============================================================
 
   bool _parseBool(dynamic value) {
     if (value == null) {
@@ -458,10 +380,6 @@ class SensorProvider extends ChangeNotifier {
     return false;
   }
 
-  // ============================================================
-  // NOTIFICATION TRACKER
-  // ============================================================
-
   Future<void> _initNotificationTracker() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -471,10 +389,6 @@ class SensorProvider extends ChangeNotifier {
       debugPrint('Notification initialization error: $e');
     }
   }
-
-  // ============================================================
-  // PUMP NOTIFICATION
-  // ============================================================
 
   Future<void> _checkPumpNotifications({
     required bool previousPump1,
@@ -509,12 +423,8 @@ class SensorProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================================
-  // MANUAL SENSOR TESTING
-  //
-  // Changes the on-screen values only. It does not change pump
-  // status and does not write history.
-  // ============================================================
+  // Test readings affect the display only. Pump states and history come from
+  // the gateway.
 
   void updateSensorManually(int sensorIndex, double newValue) {
     final value = newValue.clamp(0.0, 100.0);
@@ -541,16 +451,11 @@ class SensorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ============================================================
-  // BLUETOOTH SOURCE
-  //
-  // Live values come from the gateway over BLE. Firestore is not used while
-  // this source is active, so a stale remote document can never overwrite it.
-  // ============================================================
+  // Stop the remote listener before accepting Bluetooth readings.
 
   void _enterRemoteSource() {
     if (dataSource == 'bluetooth') {
-      // Do not carry one gateway's readings into the remote view.
+      // Clear local readings when switching back to Firestore.
       soilMoisture1 = 0.0;
       soilMoisture2 = 0.0;
       soilMoisture3 = 0.0;
@@ -558,8 +463,7 @@ class SensorProvider extends ChangeNotifier {
       temperature = 0.0;
     }
     dataSource = 'remote';
-    // Invalid until the first Firestore snapshot arrives, so the UI shows
-    // "--" instead of 0 %.
+    // Wait for the first remote snapshot before displaying any values.
     sensor1Valid = false;
     sensor2Valid = false;
     sensor3Valid = false;
@@ -601,7 +505,7 @@ class SensorProvider extends ChangeNotifier {
     dataSource = 'bluetooth';
     _markAllUnavailable();
 
-    // Never show another gateway's data under this device's identity.
+    // Clear readings when the selected gateway changes.
     final verified = ble.gatewayId;
     if (verified == null || verified.toLowerCase() != deviceId.toLowerCase()) {
       debugPrint('BLE source rejected: link is not verified for $deviceId');
@@ -658,10 +562,8 @@ class SensorProvider extends ChangeNotifier {
       isConnected = ble.isReady;
       changed = true;
     }
-    // Skeleton loading for the Bluetooth source:
-    //  - while the link is being (re)established there is nothing to show yet;
-    //  - once the link is ready and a live snapshot exists, loading is over;
-    //  - if the link is down for good (failed / idle), show "--" instead.
+    // Show placeholders while connecting and until the first live snapshot
+    // arrives.
     final linking =
         ble.state == BleLinkState.reconnecting ||
         ble.state == BleLinkState.connecting ||
@@ -676,7 +578,7 @@ class SensorProvider extends ChangeNotifier {
       _awaitingFirstData = false;
       changed = true;
     }
-    // Link to the gateway is down: show no data instead of old values.
+    // Hide the last readings when the Bluetooth link drops.
     if (!ble.isReady && _hasAnyValidReading) {
       _markAllUnavailable();
       changed = true;
@@ -685,7 +587,7 @@ class SensorProvider extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
-  /// Returns true when [isStale] changed.
+  /// Whether this update changed [isStale].
   bool _recomputeBleStale() {
     final ble = BleGatewayService();
     final live = ble.latestLive;
@@ -740,10 +642,6 @@ class SensorProvider extends ChangeNotifier {
 
     notifyListeners();
   }
-
-  // ============================================================
-  // DISPOSE
-  // ============================================================
 
   @override
   void dispose() {

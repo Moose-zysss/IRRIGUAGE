@@ -11,14 +11,14 @@ class PeriodState {
     required this.retry,
   });
 
-  final List<MoistureRecord> records; // chronological
+  final List<MoistureRecord> records; // Oldest first.
   final bool loading;
   final Object? error;
   final VoidCallback retry;
 }
 
-/// Supplies the records of one [ChartPeriod]: instantly from the live listener
-/// when it already covers the period, otherwise from a cached one-off read.
+/// Gets a period's records from the live query when it covers the full period.
+/// Otherwise uses the provider's period cache and query.
 class PeriodLoader extends StatefulWidget {
   const PeriodLoader({super.key, required this.period, required this.builder});
 

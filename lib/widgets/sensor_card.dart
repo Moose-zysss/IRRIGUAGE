@@ -8,7 +8,7 @@ class SensorCard extends StatelessWidget {
   final bool isTemperature;
   final bool pumpActive;
 
-  /// True when the sensor is not reporting: shows "--" instead of a value.
+  /// Shows a placeholder when a sensor reading is missing.
   final bool unavailable;
 
   const SensorCard({
@@ -58,8 +58,8 @@ class SensorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Temperature is a real reading in deg C (can be negative / above 100 is
-    // impossible but not clamped to a percentage); the others are percentages.
+    // Temperature can fall below zero. Only percentage readings use the 0–100
+    // range.
     final double value =
         isTemperature ? moisture : moisture.clamp(0.0, 100.0).toDouble();
     final statusColor = unavailable ? Colors.grey : _getStatusColor(value);
@@ -106,7 +106,6 @@ class SensorCard extends StatelessWidget {
     );
   }
 
-  // Soil moisture: circular gauge with animated progress and percentage
   Widget _buildSoilContent(
     double value,
     int displayValue,
@@ -115,7 +114,6 @@ class SensorCard extends StatelessWidget {
   ) {
     return Column(
       children: [
-        // Title row
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -136,7 +134,6 @@ class SensorCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Animated circular gauge + percentage
         TweenAnimationBuilder<double>(
           tween: Tween<double>(
             begin: 0.0,
@@ -185,7 +182,6 @@ class SensorCard extends StatelessWidget {
           },
         ),
         const SizedBox(height: 8),
-        // Status row (pump dot + status text)
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -219,7 +215,6 @@ class SensorCard extends StatelessWidget {
     );
   }
 
-  // Humidity card: animated horizontal bar and percentage
   Widget _buildHumidityContent(
     double value,
     int displayValue,
@@ -264,7 +259,6 @@ class SensorCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Animated percentage + progress bar
         TweenAnimationBuilder<double>(
           tween: Tween<double>(
             begin: 0.0,

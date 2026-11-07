@@ -73,7 +73,6 @@ class MyApp extends StatelessWidget {
       child: MaterialApp(
         scaffoldMessengerKey: appMessengerKey,
         navigatorKey: appNavigatorKey,
-        // One app-wide status bar for no internet / slow internet / device lost.
         builder:
             (context, child) => ConnectionStatusOverlay(
               child: child ?? const SizedBox.shrink(),

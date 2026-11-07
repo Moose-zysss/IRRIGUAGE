@@ -1,25 +1,5 @@
-// lib/widgets/connection_status_overlay.dart
-//
-// The ONLY place that reports link problems. Three parts:
-//
-//   ConnectionStatusController  decides what is wrong (singleton, no UI)
-//   ConnectionStatusOverlay     invisible host mounted once in
-//                               MaterialApp.builder; keeps the controller fed
-//   ConnectionStatusBar         the strip itself. MainNavigationScreen places
-//                               it directly ABOVE the bottom navigation bar.
-//
-//   No internet connection      red    every endpoint failed, and Firestore
-//                                      is not reaching the server either
-//   Slow internet connection    amber  slow answers, or Firestore offline
-//                                      while the probe still works
-//   Device / Bluetooth / gateway problems and lost connections   slate
-//
-// "No internet" is only reported when nothing proves otherwise: if Firestore
-// is delivering from the server, the internet works, whatever the probe says.
-//
-// A problem must last [showDelay] before the bar appears, so short blips never
-// flash it. Moving between slow <-> none updates at once. When the problem is
-// gone the bar hides at once. Wording: AppMessages. Colours: AppNotice.
+// Combines Firestore, internet probe and gateway status for the bar above the
+// navigation tabs.
 
 import 'dart:async';
 
@@ -38,13 +18,13 @@ import 'connection_actions.dart';
 
 enum ConnectionIssue { noInternet, slowInternet, deviceDisconnected }
 
-/// Structural equality (record), so two identical statuses compare equal.
+/// Record equality prevents repeat updates for identical statuses.
 typedef ConnectionStatus =
     ({
       ConnectionIssue issue,
       String message,
-      bool busy, // show a spinner (reconnecting)
-      bool canReconnect, // show the "Reconnect" action
+      bool busy,
+      bool canReconnect,
     });
 
 ConnectionStatus _status(
@@ -57,17 +37,13 @@ ConnectionStatus _status(
 bool _isInternetIssue(ConnectionIssue i) =>
     i == ConnectionIssue.noInternet || i == ConnectionIssue.slowInternet;
 
-// ======================================================================
-// Controller
-// ======================================================================
-
 class ConnectionStatusController extends ChangeNotifier {
   ConnectionStatusController._();
 
   static final ConnectionStatusController instance =
       ConnectionStatusController._();
 
-  /// How long a problem must persist before the bar is shown.
+  /// Minimum time a problem must persist before the bar appears.
   static const Duration showDelay = Duration(seconds: 5);
 
   final InternetMonitor _internet = InternetMonitor.instance;
@@ -78,8 +54,8 @@ class ConnectionStatusController extends ChangeNotifier {
   bool _started = false;
   bool _foreground = true;
 
-  ConnectionStatus? _shown; // what the bar currently displays
-  ConnectionStatus? _pending; // what is waiting out the delay
+  ConnectionStatus? _shown;
+  ConnectionStatus? _pending; // Held until the display delay expires.
   Timer? _delayTimer;
 
   ConnectionStatus? get shown => _shown;
@@ -112,9 +88,7 @@ class ConnectionStatusController extends ChangeNotifier {
     evaluate();
   }
 
-  // ------------------------------------------------------------------
-  // What is wrong right now? (null = nothing)
-  // ------------------------------------------------------------------
+  // Current connection problem, or null if the connection is healthy.
 
   ConnectionStatus? _compute() {
     final s = _sensor;
@@ -122,7 +96,7 @@ class ConnectionStatusController extends ChangeNotifier {
 
     switch (s.dataSource) {
       case 'bluetooth':
-        // Bluetooth works without internet, so only the gateway matters.
+        // Local Bluetooth readings only depend on the gateway connection.
         if (!_ble.isReady) {
           return _ble.state == BleLinkState.reconnecting
               ? _status(
@@ -153,8 +127,8 @@ class ConnectionStatusController extends ChangeNotifier {
       case 'remote':
         final q = _internet.quality;
 
-        // Firestore has answered from the SERVER: the internet works, whatever
-        // the probe says (a probe endpoint can be blocked or rewritten).
+        // A Firestore server response confirms internet access even if the
+        // probe endpoint is blocked.
         final serverReachable =
             !s.isOffline && (s.isConnected || s.remoteNoData);
 
@@ -166,11 +140,10 @@ class ConnectionStatusController extends ChangeNotifier {
             );
           }
         } else {
-          // Nothing proves the internet works.
           if (q == InternetQuality.none) {
             return _status(ConnectionIssue.noInternet, AppMessages.noInternet);
           }
-          // Reachable but Firestore is not getting through = slow / unstable.
+          // The probe succeeded, but Firestore still cannot reach its server.
           if (q == InternetQuality.slow ||
               (s.isOffline && q == InternetQuality.good)) {
             return _status(
@@ -178,10 +151,10 @@ class ConnectionStatusController extends ChangeNotifier {
               AppMessages.slowInternet,
             );
           }
-          if (s.isOffline) return null; // first probe still running
+          if (s.isOffline) return null; // Wait for the first probe.
         }
 
-        // Internet is fine but the device is not delivering data.
+        // The server is reachable but has no usable device readings.
         if (s.remoteNoData) {
           return _status(
             ConnectionIssue.deviceDisconnected,
@@ -191,9 +164,8 @@ class ConnectionStatusController extends ChangeNotifier {
         return null;
 
       default:
-        // No source any more. Report it only when the link was LOST (for
-        // example Bluetooth gave up reconnecting), never after the user
-        // disconnected or signed out on purpose.
+        // Warn after an unexpected disconnect. Suppress the warning after
+        // sign-out or a manual disconnect.
         if (s.hasEverConnected &&
             !_connection.userDisconnected &&
             FirebaseAuth.instance.currentUser != null) {
@@ -207,17 +179,13 @@ class ConnectionStatusController extends ChangeNotifier {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Delay logic
-  // ------------------------------------------------------------------
-
   void evaluate() {
-    // Probe the internet only while it matters.
     _internet.setActive(_foreground && _sensor?.dataSource == 'remote');
 
     final next = _compute();
 
-    // Problem gone: hide immediately and forget anything pending.
+    // Clear both visible and pending warnings as soon as the connection
+    // recovers.
     if (next == null) {
       _delayTimer?.cancel();
       _pending = null;
@@ -225,7 +193,7 @@ class ConnectionStatusController extends ChangeNotifier {
       return;
     }
 
-    // Same kind of problem already on screen: just refresh its text.
+    // Refresh the message for the current problem without restarting the timer.
     if (_shown != null && _shown!.issue == next.issue) {
       _delayTimer?.cancel();
       _pending = null;
@@ -233,8 +201,7 @@ class ConnectionStatusController extends ChangeNotifier {
       return;
     }
 
-    // Slow <-> none while the bar is up: switch at once, so the user never
-    // reads a stale cause.
+    // Update a visible network warning immediately when the cause changes.
     if (_shown != null &&
         _isInternetIssue(_shown!.issue) &&
         _isInternetIssue(next.issue)) {
@@ -244,7 +211,7 @@ class ConnectionStatusController extends ChangeNotifier {
       return;
     }
 
-    // New problem: it must persist for the full delay before it is shown.
+    // Wait for a new problem to persist before showing it.
     if (_pending == next) return;
     _pending = next;
     _delayTimer?.cancel();
@@ -252,7 +219,7 @@ class ConnectionStatusController extends ChangeNotifier {
       final waiting = _pending;
       _pending = null;
       if (waiting == null) return;
-      // Show it only if it is still the current problem.
+      // Check the cause again when the delay expires.
       if (_compute() == waiting) _setShown(waiting);
     });
   }
@@ -260,7 +227,7 @@ class ConnectionStatusController extends ChangeNotifier {
   void _setShown(ConnectionStatus? value) {
     if (_shown == value) return;
     _shown = value;
-    // Never notify in the middle of a build.
+    // Schedule notifications after the current build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
@@ -270,9 +237,7 @@ class ConnectionStatusController extends ChangeNotifier {
   }
 }
 
-// ======================================================================
-// Host (no UI): mounted once in MaterialApp.builder
-// ======================================================================
+// Connects the controller to MaterialApp.builder.
 
 class ConnectionStatusOverlay extends StatefulWidget {
   final Widget child;
@@ -300,7 +265,6 @@ class _ConnectionStatusOverlayState extends State<ConnectionStatusOverlay>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final sensor = context.read<SensorProvider>();
-    // Never start work in the middle of a build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _controller.attach(sensor);
     });
@@ -322,11 +286,7 @@ class _ConnectionStatusOverlayState extends State<ConnectionStatusOverlay>
   Widget build(BuildContext context) => widget.child;
 }
 
-// ======================================================================
-// The strip
-// ======================================================================
-
-/// Place this directly above the bottom navigation bar.
+/// Connection status strip shown above the bottom navigation bar.
 class ConnectionStatusBar extends StatelessWidget {
   const ConnectionStatusBar({super.key});
 
@@ -336,7 +296,6 @@ class ConnectionStatusBar extends StatelessWidget {
     ConnectionIssue.deviceDisconnected => AppNotice.colorOf(NoticeKind.info),
   };
 
-  /// Different icon per condition, so "slow" and "no internet" differ at a glance.
   static IconData? _iconFor(ConnectionIssue issue) => switch (issue) {
     ConnectionIssue.noInternet => Icons.wifi_off_rounded,
     ConnectionIssue.slowInternet => Icons.network_check_rounded,
@@ -345,8 +304,7 @@ class ConnectionStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // While the keyboard is open the navigation bar is hidden under it, and so
-    // is this bar.
+    // Hide the strip with the navigation bar while the keyboard is open.
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return ListenableBuilder(

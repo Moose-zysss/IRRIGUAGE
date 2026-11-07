@@ -6,13 +6,12 @@ import '../widgets/gradient_background.dart';
 import '../widgets/history_style.dart';
 import '../widgets/period_loader.dart';
 
-/// Same colour as the temperature line on the History chart (#D64545).
+/// Matches the temperature series in the history chart.
 const Color _temperatureColor = Color(0xFFD64545);
 
 enum _PumpFilter { all, on, off }
 
-/// Opened from the "Readings" row on the History screen. Lists the saved
-/// 10-minute averages of one day, with day navigation and a pump filter.
+/// Lists one day's 10-minute averages and can filter them by pump activity.
 class ReadingsScreen extends StatefulWidget {
   const ReadingsScreen({super.key});
 
@@ -21,7 +20,7 @@ class ReadingsScreen extends StatefulWidget {
 }
 
 class _ReadingsScreenState extends State<ReadingsScreen> {
-  int _offset = 0; // days back from today
+  int _offset = 0; // Number of days before today.
   _PumpFilter _filter = _PumpFilter.all;
 
   ChartPeriod get _period => ChartPeriod(ChartRange.day, _offset);
@@ -65,7 +64,6 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // Top bar
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
                 child: Row(
@@ -89,7 +87,6 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                 ),
               ),
 
-              // Day navigator
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
@@ -155,7 +152,6 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
                 ),
               ),
 
-              // Filter: show every reading, or only those with the pump on / off
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                 child: Align(
@@ -185,9 +181,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
     _PumpFilter.off: 'Pump off',
   };
 
-  /// Drop-down filter. The button and the menu items set their text colours
-  /// explicitly, so nothing depends on the theme: white on the dark pill,
-  /// white on the dark menu.
+  /// Set the text color for both the dark menu and its closed button.
   Widget _buildFilter() {
     return PopupMenuButton<_PumpFilter>(
       tooltip: 'Filter readings',
@@ -311,7 +305,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
       );
     }
 
-    final records = st.records; // chronological
+    final records = st.records; // Oldest first.
     if (records.isEmpty) {
       return RefreshIndicator(
         onRefresh: provider.refresh,
@@ -323,7 +317,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
       );
     }
 
-    // Change versus the previous reading, only when no window was missed.
+    // Compare consecutive windows only when there is no gap between them.
     final deltas = <String, double>{};
     for (var i = 1; i < records.length; i++) {
       final gap = records[i].timestamp.difference(records[i - 1].timestamp);

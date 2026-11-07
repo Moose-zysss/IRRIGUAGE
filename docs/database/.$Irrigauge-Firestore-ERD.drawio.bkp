@@ -1,0 +1,374 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="firestore-erd" name="Firestore ERD - As Implemented">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1740" pageHeight="1280" guides="1" connect="1" arrows="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Irrigauge | Firestore Entity-Relationship Diagram" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;text;strokeColor=none;fontSize=26;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="1600" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Reverse engineered from Flutter code and supplied Firebase screenshots | 01 November 2026 | As implemented" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;text;strokeColor=none;align=left;" vertex="1" parent="1">
+          <mxGeometry x="60" y="85" width="1600" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="60" y="170" width="440" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_header" value="&lt;b&gt;SENSOR_SNAPSHOT&lt;/b&gt;&lt;br&gt;sensors/{deviceId}" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#e8eef5;align=center;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="0" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_0_0" value="PK" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="80" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_0_1" value="deviceId" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="80" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_0_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="80" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_1_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="110" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_1_1" value="sensor1_moisture" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="110" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_1_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="110" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_2_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="140" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_2_1" value="sensor2_moisture" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="140" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_2_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="140" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_3_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="170" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_3_1" value="sensor3_moisture" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="170" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_3_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_4_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="200" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_4_1" value="humidity" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="200" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_4_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="200" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_5_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="230" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_5_1" value="Temperature" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="230" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_5_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="230" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_6_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="260" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_6_1" value="pump1_active" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="260" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_6_2" value="boolean" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="260" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_7_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="290" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_7_1" value="pump2_active" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="290" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_7_2" value="boolean" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="290" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_8_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="320" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_8_1" value="pump3_active" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="320" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_8_2" value="boolean" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="320" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_9_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="0" y="350" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_9_1" value="timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="48" y="350" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sensors_9_2" value="Timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="sensors">
+          <mxGeometry x="250" y="350" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="650" y="170" width="440" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_header" value="&lt;b&gt;IRRIGATION_SETTINGS&lt;/b&gt;&lt;br&gt;thresholds/{deviceId}" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#e8eef5;align=center;" vertex="1" parent="thresholds">
+          <mxGeometry x="0" y="0" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_0_0" value="PK" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="0" y="80" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_0_1" value="deviceId" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="48" y="80" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_0_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="250" y="80" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_1_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="0" y="110" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_1_1" value="thresholdPercentage" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="48" y="110" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_1_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="250" y="110" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_2_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="0" y="140" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_2_1" value="duration" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="48" y="140" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_2_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="250" y="140" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_3_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="0" y="170" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_3_1" value="irrigationMode" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="48" y="170" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds_3_2" value="string" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="thresholds">
+          <mxGeometry x="250" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="60" y="690" width="440" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="history_header" value="&lt;b&gt;HISTORY_PARENT&lt;/b&gt;&lt;br&gt;history/{deviceId}" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#e8eef5;align=center;" vertex="1" parent="history">
+          <mxGeometry x="0" y="0" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="history_0_0" value="PK" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="80" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_0_1" value="deviceId" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="80" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_0_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="80" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_1_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="110" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_1_1" value="averageHumidity" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="110" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_1_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="110" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_2_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="140" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_2_1" value="averageMoisture" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="140" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_2_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="140" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_3_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="170" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_3_1" value="averageTemperature" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="170" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_3_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_4_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="200" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_4_1" value="historyTimeStamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="200" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_4_2" value="Timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="200" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_5_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="0" y="230" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_5_1" value="pumpStatus" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="48" y="230" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="history_5_2" value="boolean" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="history">
+          <mxGeometry x="250" y="230" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="650" y="690" width="440" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="records_header" value="&lt;b&gt;HISTORY_RECORD&lt;/b&gt;&lt;br&gt;history/{deviceId}/records/{recordId}" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#e8eef5;align=center;" vertex="1" parent="records">
+          <mxGeometry x="0" y="0" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="records_0_0" value="PK*" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="80" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_0_1" value="deviceId" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="80" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_0_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="80" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_1_0" value="PK*" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="110" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_1_1" value="recordId" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="110" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_1_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="110" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_2_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="140" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_2_1" value="averageMoisture" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="140" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_2_2" value="int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="140" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_3_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="170" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_3_1" value="averageHumidity" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="170" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_3_2" value="int, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_4_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="200" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_4_1" value="averageTemperature" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="200" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_4_2" value="int, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="200" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_5_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="230" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_5_1" value="historyTimeStamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="230" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_5_2" value="Timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="230" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_6_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="0" y="260" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_6_1" value="pumpStatus" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="48" y="260" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="records_6_2" value="boolean / legacy int" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="records">
+          <mxGeometry x="250" y="260" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="170" width="440" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="users_header" value="&lt;b&gt;USER_PROFILE&lt;/b&gt;&lt;br&gt;users/{uid}" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#e8eef5;align=center;" vertex="1" parent="users">
+          <mxGeometry x="0" y="0" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="users_0_0" value="PK" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="80" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_0_1" value="uid" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="80" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_0_2" value="string [path]" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="80" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_1_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="110" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_1_1" value="createdAt" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="110" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_1_2" value="Timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="110" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_2_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="140" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_2_1" value="lastSignIn" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="140" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_2_2" value="Timestamp" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="140" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_3_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="170" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_3_1" value="email" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="170" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_3_2" value="string, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_4_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="200" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_4_1" value="name" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="200" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_4_2" value="string, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="200" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_5_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="230" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_5_1" value="photoUrl" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="230" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_5_2" value="string, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="230" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_6_0" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="0" y="260" width="48" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_6_1" value="phoneNumber" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="48" y="260" width="202" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="users_6_2" value="string, optional" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;align=left;spacingLeft=6;strokeColor=none;" vertex="1" parent="users">
+          <mxGeometry x="250" y="260" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="same deviceId" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=13;labelBackgroundColor=#ffffff;startArrow=ERzeroToOne;startFill=0;endFill=0;endArrow=ERzeroToOne;dashed=1;exitX=1;exitY=0.3421;entryX=0;entryY=0.65;" edge="1" parent="1" source="sensors" target="thresholds">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="same deviceId" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=13;labelBackgroundColor=#ffffff;startArrow=ERzeroToOne;startFill=0;endFill=0;endArrow=ERzeroToOne;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="sensors" target="history">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" value="records path" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=13;labelBackgroundColor=#ffffff;startArrow=ERzeroToOne;startFill=0;endFill=0;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.4483;" edge="1" parent="1" source="history" target="records">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note0" value="&lt;b&gt;USER RELATIONSHIP&lt;/b&gt;&lt;br&gt;&lt;br&gt;uid matches Firebase Authentication UID. No stored user-to-device relationship was found. Pairing is stored in local SharedPreferences, not Firestore." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#f8fafc;align=left;verticalAlign=top;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="530" width="440" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="note1" value="&lt;b&gt;HISTORY DISTINCTION&lt;/b&gt;&lt;br&gt;&lt;br&gt;The screenshot confirms fields on the parent document AND a records subcollection. The app queries records only; it does not read these parent summary fields." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#f8fafc;align=left;verticalAlign=top;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="680" width="440" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="note2" value="&lt;b&gt;KEY NOTATION&lt;/b&gt;&lt;br&gt;&lt;br&gt;Path keys are not stored body fields. PK* = composite key (deviceId, recordId). Record bodies were not visible in the supplied screenshots." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#f8fafc;align=left;verticalAlign=top;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="850" width="440" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="note3" value="&lt;b&gt;RELATIONSHIP LEGEND&lt;/b&gt;&lt;br&gt;&lt;br&gt;Circle + bar = zero or one (0..1); circle + crow foot = zero or many (0..N). Dashed lines = non-identifying shared-ID associations. Solid line = identifying path relationship. Firestore does not enforce foreign keys; history records may exist without a populated parent document. No ownership connection is invented." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;strokeColor=#334155;fillColor=#ffffff;fillColor=#f8fafc;align=left;verticalAlign=top;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1100" width="1620" height="130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

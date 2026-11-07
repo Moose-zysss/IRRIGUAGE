@@ -18,12 +18,11 @@ class GradientButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width ?? double.infinity,
-      height: 52, // slightly taller for better touch
+      height: 52,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          // remove default shadow
           shadowColor: Colors.transparent,
           backgroundColor: Colors.transparent,
           disabledBackgroundColor: Colors.transparent,

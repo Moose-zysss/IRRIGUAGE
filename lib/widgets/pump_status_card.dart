@@ -15,7 +15,7 @@ class PumpStatusCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.teal, Color(0xFF000000)], // consistent teal gradient
+          colors: [Colors.teal, Color(0xFF000000)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -37,7 +37,6 @@ class PumpStatusCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Row 1: icon + title
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -71,7 +70,6 @@ class PumpStatusCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            // Row 2: status badge + animated dot
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

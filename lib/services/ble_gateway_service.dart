@@ -1,8 +1,5 @@
-// lib/services/ble_gateway_service.dart
-//
-// Real BLE link to the Irrigauge gateway (flutter_reactive_ble + permission_handler).
-// Singleton, like ConnectionService. Owns scan / connect / verify / subscribe /
-// reconnect / cleanup. It never touches Firestore.
+// Manages the Bluetooth connection to the gateway, including pairing, live
+// readings, settings and pending history.
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -19,7 +16,7 @@ enum BleLinkState {
   idle,
   connecting,
   verifying,
-  pairing, // waiting for the user to type the gateway passkey
+  pairing, // Reading settings before subscribing.
   ready,
   reconnecting,
   failed,
@@ -49,7 +46,7 @@ class BleException implements Exception {
 }
 
 class BleScanResult {
-  final String id; // platform BLE id (MAC on Android, UUID on iOS)
+  final String id; // Android MAC address or iOS UUID.
   final String name;
   final int rssi;
 
@@ -63,7 +60,6 @@ class BleGatewayService extends ChangeNotifier {
 
   BleGatewayService._();
 
-  // Timeouts / bounds (all retries are bounded).
   static const Duration scanDuration = Duration(seconds: 8);
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration readTimeout = Duration(seconds: 10);
@@ -75,7 +71,6 @@ class BleGatewayService extends ChangeNotifier {
 
   final FlutterReactiveBle _ble = FlutterReactiveBle();
 
-  // ---------------------------------------------------------------- state
   BleLinkState _state = BleLinkState.idle;
 
   BleLinkState get state => _state;
@@ -84,8 +79,8 @@ class BleGatewayService extends ChangeNotifier {
 
   String? get lastError => _lastError;
 
-  String? _deviceId; // platform id
-  String? _gatewayId; // verified, reported by the gateway
+  String? _deviceId; // Bluetooth ID assigned by the platform.
+  String? _gatewayId; // Device ID confirmed by the gateway.
   String? get gatewayId => _gatewayId;
   GatewayInfo? _info;
 
@@ -104,7 +99,7 @@ class BleGatewayService extends ChangeNotifier {
 
   GatewayStatus? get status => _status;
 
-  /// True when the link is up but the gateway has not sent data for too long.
+  /// Whether the connected gateway has stopped sending readings.
   bool get gatewayQuiet =>
       _state == BleLinkState.ready &&
       (_lastLiveAt == null ||
@@ -133,9 +128,8 @@ class BleGatewayService extends ChangeNotifier {
   int _reqCounter = 0;
   bool _userDisconnect = false;
   bool _reconnecting = false;
-  int _generation = 0; // invalidates callbacks of an older connection
+  int _generation = 0; // Ignore callbacks from earlier connections.
 
-  // ---------------------------------------------------------------- helpers
   Uuid _u(String s) => Uuid.parse(s);
 
   QualifiedCharacteristic _q(String chr) => QualifiedCharacteristic(
@@ -151,18 +145,16 @@ class BleGatewayService extends ChangeNotifier {
   }
 
   int _nextReqId() {
-    _reqCounter = (_reqCounter % 255) + 1; // 1..255, never 0
+    _reqCounter = (_reqCounter % 255) + 1; // Zero is reserved.
     return _reqCounter;
   }
 
-  // ---------------------------------------------------------------- readiness
-  /// Requests the runtime permissions and checks that Bluetooth is on.
+  /// Requests permissions and checks whether Bluetooth is enabled.
   Future<void> ensureReady() async {
     if (Platform.isAndroid) {
       final scan = await Permission.bluetoothScan.request();
       final connect = await Permission.bluetoothConnect.request();
-      // Android <= 11 needs location for scanning; on 12+ it is not declared
-      // (maxSdkVersion=30), the request is a harmless no-op there.
+      // Android 11 and earlier require location permission for scanning.
       await Permission.locationWhenInUse.request();
       if (!scan.isGranted || !connect.isGranted) {
         throw const BleException(
@@ -220,9 +212,7 @@ class BleGatewayService extends ChangeNotifier {
     }
   }
 
-  // ---------------------------------------------------------------- scan
-  /// Scans for gateways advertising the Irrigauge service. Emits the de-duplicated
-  /// list on every change and completes after [scanDuration].
+  /// Emits an updated list of distinct gateways until [scanDuration] expires.
   Stream<List<BleScanResult>> scanForGateways() {
     final found = <String, BleScanResult>{};
     late StreamController<List<BleScanResult>> ctl;
@@ -270,14 +260,13 @@ class BleGatewayService extends ChangeNotifier {
     return ctl.stream;
   }
 
-  // ---------------------------------------------------------------- connect
-  /// Connects, verifies identity + protocol, pairs, reads the first snapshot.
-  /// Throws [BleException]. On success the link is `ready`.
+  /// Verifies the gateway ID and protocol, and reads the first snapshot.
+  /// Throws [BleException] if setup fails.
   Future<GatewayInfo> connectAndVerify({
     required String bleDeviceId,
     required String expectedGatewayId,
   }) async {
-    await disconnect(); // clean slate, no duplicate subscriptions
+    await disconnect(); // Release subscriptions from the previous session.
     _userDisconnect = false;
     _deviceId = bleDeviceId;
     _lastError = null;
@@ -437,8 +426,7 @@ class BleGatewayService extends ChangeNotifier {
 
   Future<void> _pairAndSubscribe(int gen) async {
     _setState(BleLinkState.pairing);
-    // The first access to an authenticated characteristic makes the OS show the
-    // pairing dialog (passkey printed by the gateway on its serial console).
+    // The OS may prompt for pairing if the firmware protects this read.
     final settingsRaw = await _readSecure(BleUuids.settings, gen);
     _latestSettings = _parse(() => GatewaySettings.parse(settingsRaw));
     if (_latestSettings != null) _settingsCtl.add(_latestSettings!);
@@ -446,7 +434,7 @@ class BleGatewayService extends ChangeNotifier {
     final statusRaw = await _readSecure(BleUuids.status, gen);
     _status = _parse(() => GatewayStatus.parse(statusRaw));
 
-    // Subscribe BEFORE the first read so no snapshot is missed.
+    // Subscribe first to catch updates that arrive during the initial read.
     _subscribe(BleUuids.live, gen, (d) {
       final s = _parse(() => LiveSnapshot.parse(d));
       if (s != null) {
@@ -462,7 +450,7 @@ class BleGatewayService extends ChangeNotifier {
       _resultCtl.add(r);
       if (r.stage == CommandStage.accepted ||
           r.stage == CommandStage.pumpAcked) {
-        _refreshSettings(); // reflect the new revision / ack state
+        _refreshSettings();
       }
     });
     _subscribe(BleUuids.histData, gen, (d) => _histPagesCtl.add(d));
@@ -508,12 +496,11 @@ class BleGatewayService extends ChangeNotifier {
     }
   }
 
-  // ---------------------------------------------------------------- watchdog / reconnect
   void _startWatchdog() {
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_state == BleLinkState.ready)
-        notifyListeners(); // re-evaluates gatewayQuiet
+        notifyListeners();
     });
   }
 
@@ -535,10 +522,8 @@ class BleGatewayService extends ChangeNotifier {
     }
     _setState(BleLinkState.reconnecting, error: 'Bluetooth link lost');
 
-    // Every attempt opens a NEW generation. Always compare against the latest
-    // generation this method created, never against the original [gen]
-    // (that made attempts 2 and 3 exit immediately and left the UI stuck on
-    // "reconnecting").
+    // Each retry starts a new connection generation. Compare callbacks with the
+    // generation of the latest attempt.
     var current = gen;
     for (var attempt = 1; attempt <= maxReconnectAttempts; attempt++) {
       if (_userDisconnect || current != _generation) {
@@ -573,18 +558,15 @@ class BleGatewayService extends ChangeNotifier {
     }
 
     _reconnecting = false;
-    // The user disconnected, or a brand-new connection took over: not ours.
+    // Stop retrying if the user disconnected or another connection took over.
     if (_userDisconnect || current != _generation) return;
     await _teardown();
     _setState(BleLinkState.failed, error: 'Bluetooth connection lost.');
-    // The app-level connection is no longer valid.
     ConnectionService().disconnect();
   }
 
-  // ---------------------------------------------------------------- settings command
-  /// Writes new threshold/duration. Progress (received, accepted, sent to the
-  /// pump node, acknowledged, failed) arrives on [resultStream]. A completed
-  /// write only means the gateway received the bytes.
+  /// Sends threshold and duration to the gateway. Follow [resultStream] to see
+  /// whether the pump node applied them.
   Future<int> sendSettings({
     required int thresholdPct,
     required int durationS,
@@ -615,7 +597,6 @@ class BleGatewayService extends ChangeNotifier {
     return id;
   }
 
-  // ---------------------------------------------------------------- history
   void _scheduleHistory({bool immediate = false}) {
     _historyTimer?.cancel();
     Future<void> run() async {
@@ -632,7 +613,7 @@ class BleGatewayService extends ChangeNotifier {
     _historyTimer = Timer.periodic(historyRefresh, (_) => run());
   }
 
-  /// Reads the records still waiting in the gateway's upload queue (read-only).
+  /// Reads history records the gateway still needs to upload.
   Future<List<MoistureRecord>> fetchPendingHistory({
     int maxRecords = maxHistoryRecords,
   }) async {
@@ -669,7 +650,7 @@ class BleGatewayService extends ChangeNotifier {
       } on TimeoutException {
         stalls++;
         await sub.cancel();
-        continue; // bounded retry of the same page
+        continue; // Retry without advancing the page offset.
       } finally {
         await sub.cancel();
       }
@@ -677,7 +658,8 @@ class BleGatewayService extends ChangeNotifier {
       if (asm.next <= offset || asm.next >= asm.total) break;
       offset = asm.next;
     }
-    // De-duplicate by window start (queue can shift between pages).
+    // The queue can shift between pages. Use each window's start time to
+    // discard duplicates.
     final byStart = <int, GatewayHistoryRecord>{};
     for (final r in out) {
       byStart[r.windowStart] = r;
@@ -686,7 +668,7 @@ class BleGatewayService extends ChangeNotifier {
         .map(
           (r) => MoistureRecord(
             id: r.windowStart.toString(),
-            // same id as the Firestore document
+            // Match the Firestore document ID.
             timestamp: r.windowEnd,
             averageMoisture: r.averageMoisture.toDouble(),
             humidity: r.averageHumidity?.toDouble(),
@@ -698,7 +680,6 @@ class BleGatewayService extends ChangeNotifier {
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   }
 
-  // ---------------------------------------------------------------- disconnect
   Future<void> disconnect() async {
     if (_state == BleLinkState.idle && _connSub == null) return;
     _userDisconnect = true;
@@ -717,7 +698,7 @@ class BleGatewayService extends ChangeNotifier {
     }
     _notifySubs.clear();
     await _connSub
-        ?.cancel(); // cancelling the stream closes the GATT connection
+        ?.cancel(); // Closing the subscription disconnects GATT.
     _connSub = null;
     if (!keepIdentity) {
       _gatewayId = null;

@@ -27,7 +27,7 @@ class NotificationService {
     );
     await _flutterLocalNotificationsPlugin.initialize(settings);
 
-    // Request permission on Android 13+
+    // Android 13 and later require notification permission.
     await _requestAndroidPermission();
   }
 
@@ -46,7 +46,7 @@ class NotificationService {
     }
   }
 
-  /// Shows the pump activation notification only if the user has enabled notifications.
+  /// Shows a pump alert when notifications are enabled.
   Future<void> showPumpActivationNotification() async {
     final prefs = await SharedPreferences.getInstance();
     final enabled = prefs.getBool('notifications') ?? true;

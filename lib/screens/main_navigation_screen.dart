@@ -23,7 +23,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
   late final List<Widget> _screens;
   final PageController _pageController = PageController();
-  bool _isAnimating = false; // ignore onPageChanged while a tap-animation runs
+  bool _isAnimating = false; // Ignore intermediate pages during a tab animation.
 
   @override
   void initState() {
@@ -34,7 +34,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       const HistoryScreen(),
       SettingsScreen(user: widget.user),
     ];
-    // No need to call startRecording – SensorProvider already adds records to HistoryProvider
   }
 
   @override
@@ -65,13 +64,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Fixed background + fixed header; only the page contents slide.
+    // Only the tab content moves when swiping between pages.
     return GradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
         resizeToAvoidBottomInset: false,
-        // keep the nav bar under the keyboard
         body: Column(
           children: [
             const AppHeader(),
@@ -79,7 +77,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               child: ShellScope(
                 child: MediaQuery.removePadding(
                   context: context,
-                  removeTop: true, // header already handles the status bar
+                  removeTop: true, // The header reserves the status bar inset.
                   child: PageView(
                     controller: _pageController,
                     onPageChanged: _onPageChanged,
@@ -93,7 +91,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
           ],
         ),
-        // The connection status strip sits directly ABOVE the nav bar.
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -228,7 +225,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-/// Keeps each tab's state alive while it is swiped off-screen.
+/// Preserves the tab's state while another tab is visible.
 class _KeepAlive extends StatefulWidget {
   final Widget child;
 

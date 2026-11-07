@@ -20,7 +20,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _sendingVerification = false;
 
-  /// Always read the freshest user object (names and verification can change).
+  /// Reload the user to pick up changes to their name or verification status.
   User get _user => FirebaseAuth.instance.currentUser ?? widget.user;
 
   @override
@@ -33,12 +33,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await FirebaseAuth.instance.currentUser?.reload();
     } catch (_) {
-      // Offline or expired session: keep showing what we already have.
+      // Keep the current profile when the refresh fails.
     }
     if (mounted) setState(() {});
   }
-
-  // ------------------------------------------------------------- helpers
 
   bool _hasProvider(String id) =>
       _user.providerData.any((info) => info.providerId == id);
@@ -97,8 +95,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toast(String message, {bool error = false}) =>
       error ? AppNotice.error(message) : AppNotice.success(message);
 
-  // ------------------------------------------------------------- actions
-
   Future<void> _editName() async {
     final changed = await showDialog<bool>(
       context: context,
@@ -140,15 +136,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!ok) return;
 
-    // Disconnects the device, signs out of Google AND Firebase.
     await AuthService().signOut();
     if (!mounted) return;
-    context.read<HistoryProvider>().reset(); // drop the old account's history
-    // Clear the whole stack so Back can’t return to a signed-in screen.
+    context.read<HistoryProvider>().reset();
+    // Remove signed-in routes from the back stack after sign-out.
     Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
   }
-
-  // --------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -365,10 +358,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// ======================================================================
-// Helpers
-// ======================================================================
-
 String _authMessage(Object error) {
   if (error is FirebaseAuthException) {
     switch (error.code) {
@@ -415,10 +404,6 @@ class _StatusChip extends StatelessWidget {
     );
   }
 }
-
-// ======================================================================
-// Edit name
-// ======================================================================
 
 class _EditNameDialog extends StatefulWidget {
   final User user;
@@ -522,10 +507,6 @@ class _EditNameDialogState extends State<_EditNameDialog> {
     );
   }
 }
-
-// ======================================================================
-// Change password
-// ======================================================================
 
 class _ChangePasswordDialog extends StatefulWidget {
   final User user;

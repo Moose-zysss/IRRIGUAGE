@@ -1,13 +1,5 @@
-// lib/services/device_qr_payload.dart
-//
-// What goes inside an Irrigauge QR code.
-//
-// Compact JSON:
-//   {"app":"irrigauge","v":1,"id":"IRR-12345","name":"North Field",
-//    "method":"bluetooth","ble":"Irrigauge-GW"}
-//
-// Only "app" and "id" are required. The parser also accepts a plain
-// Device ID (e.g. a QR printed with just "IRR-12345").
+// Reads a device ID from an Irrigauge JSON code or a plain-text label. JSON
+// codes require the app tag and ID.
 
 import 'dart:convert';
 
@@ -15,18 +7,18 @@ class DeviceQrPayload {
   static const String appTag = 'irrigauge';
   static const int version = 1;
 
-  /// Same character set as a safe Firestore document ID (no "/" etc.).
+  /// Allowed characters for IDs used as Firestore document names.
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9_\-]{3,64}$');
 
   final String id;
 
-  /// Friendly label, e.g. "North Field".
+  /// Device name shown during pairing.
   final String? name;
 
-  /// 'internet' or 'bluetooth' (matches ConnectionScreen's values).
+  /// Connection method selected on the pairing screen.
   final String? method;
 
-  /// Advertised BLE name of the gateway, used to auto-select it after a scan.
+  /// Advertised Bluetooth name used to select the gateway after scanning.
   final String? bleName;
 
   const DeviceQrPayload({
@@ -47,13 +39,13 @@ class DeviceQrPayload {
         if (bleName != null && bleName!.isNotEmpty) 'ble': bleName,
       });
 
-  /// Returns null when the text is not a valid Irrigauge QR / Device ID.
+  /// Returns null if the text contains neither a supported payload nor a valid
+  /// device ID.
   static DeviceQrPayload? tryParse(String? raw) {
     if (raw == null) return null;
     final text = raw.trim();
     if (text.isEmpty) return null;
 
-    // 1) JSON payload
     if (text.startsWith('{')) {
       try {
         final map = jsonDecode(text);
@@ -75,7 +67,6 @@ class DeviceQrPayload {
       }
     }
 
-    // 2) Plain Device ID
     if (isValidId(text)) return DeviceQrPayload(id: text);
 
     return null;

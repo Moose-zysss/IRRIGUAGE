@@ -23,7 +23,7 @@ class CustomTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16), // reduced from 20
+      margin: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
         obscureText: obscure,
@@ -40,10 +40,9 @@ class CustomTextField extends StatelessWidget {
             vertical: 12,
             horizontal: 12,
           ),
-          // reduced from 16
           suffixIcon: suffixIcon,
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), // slightly smaller radius
+            borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide(color: Colors.grey.shade200),
           ),
           focusedBorder: OutlineInputBorder(

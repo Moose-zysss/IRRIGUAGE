@@ -1,20 +1,6 @@
-// lib/services/internet_monitor.dart
-//
-// Measures real internet quality (not just "is Wi-Fi on") with a tiny HTTPS
-// request. dart:io only, no extra package.
-//
-//   good  - a server answered quickly
-//   slow  - answered slowly, or not in time (a slow link is NOT "no internet")
-//   none  - every endpoint failed outright (no route / DNS / TLS), or
-//           [_timeoutsBeforeNone] time-outs in a row
-//
-// Any HTTP answer proves the internet is reachable, whatever its status code,
-// so a carrier or router that rewrites one endpoint cannot cause a false
-// "no internet". Endpoints are tried in turn ONLY after a hard failure; a
-// time-out stops at once (the link is slow, trying more would just add delay).
-//
-// Probing only runs while [setActive] is true (remote source + app in the
-// foreground). While degraded it re-probes quickly so recovery shows fast.
+// Checks internet access while the remote source is active in the foreground.
+// Any HTTP response confirms reachability. A timeout ends the current check.
+// Other connection failures fall through to the next endpoint.
 
 import 'dart:async';
 import 'dart:io';
@@ -34,17 +20,17 @@ class InternetMonitor extends ChangeNotifier {
     'https://cp.cloudflare.com/generate_204',
   ];
 
-  /// An answer slower than this counts as a slow connection. Generous on
-  /// purpose: the first request on mobile data pays for DNS + TLS setup.
+  /// Allow for DNS and TLS setup on the first mobile request before classifying
+  /// the connection as slow.
   static const Duration slowAfter = Duration(milliseconds: 3000);
 
-  /// Give up on one request after this long.
+  /// Time allowed for a single probe.
   static const Duration probeTimeout = Duration(seconds: 5);
 
   static const Duration _healthyInterval = Duration(seconds: 10);
   static const Duration _degradedInterval = Duration(seconds: 3);
 
-  /// Time-outs in a row before a slow link is called "no internet".
+  /// Consecutive timeouts before the monitor reports the connection offline.
   static const int _timeoutsBeforeNone = 4;
 
   InternetQuality _quality = InternetQuality.unknown;
@@ -56,7 +42,8 @@ class InternetMonitor extends ChangeNotifier {
   int _timeouts = 0;
   Timer? _timer;
 
-  /// Start / stop probing. Safe to call repeatedly with the same value.
+  /// Enables or suspends probes. Repeated calls with the same value have no
+  /// effect.
   void setActive(bool active) {
     if (active == _active) return;
     _active = active;
@@ -71,8 +58,8 @@ class InternetMonitor extends ChangeNotifier {
     }
   }
 
-  /// HttpClient reports a connect time-out as a SocketException, not a
-  /// TimeoutException. That is a slow / weak link, not a missing one.
+  /// HttpClient can report a connection timeout as a SocketException. Count it
+  /// toward the timeout limit.
   static bool _isTimedOut(SocketException e) =>
       e.osError?.errorCode == 110 ||
       e.message.toLowerCase().contains('timed out') ||
@@ -97,14 +84,14 @@ class InternetMonitor extends ChangeNotifier {
         return _afterTimeout();
       } on SocketException catch (e) {
         if (_isTimedOut(e)) return _afterTimeout();
-        // Hard failure on this endpoint (DNS / no route): try the next one.
+        // Try another endpoint after a DNS or routing failure.
       } catch (_) {
-        // TLS / handshake failure on this endpoint: try the next one.
+        // Try another endpoint if the TLS handshake fails.
       } finally {
         client.close(force: true);
       }
     }
-    // Every endpoint failed outright: really offline.
+    // All probe endpoints failed.
     _timeouts = 0;
     return InternetQuality.none;
   }

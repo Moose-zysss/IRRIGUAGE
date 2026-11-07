@@ -4,25 +4,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
-/// One 10-minute average written by the gateway to
-/// `/history/{deviceId}/records/{windowStartEpoch}`.
-///
-/// Firestore fields: averageMoisture (int), averageHumidity (int, optional),
-/// averageTemperature (int/double, optional, °C),
-/// pumpStatus (bool: pump was on at any point in the window),
-/// historyTimeStamp (Timestamp = END of the window).
+/// A gateway average for one 10-minute window. The Firestore document ID is the
+/// window's start time in epoch seconds. Its timestamp marks the end.
 class MoistureRecord {
   final String id;
 
-  /// End of the 10-minute window (local time).
+  /// Local time when the window ended.
   final DateTime timestamp;
   final double averageMoisture;
 
-  /// Null when the window had no valid humidity reading.
+  /// Null if the gateway received no humidity reading during this window.
   final double? humidity;
 
-  /// Air temperature in °C. Null when the window had no valid reading
-  /// (also for records written before temperature was stored).
+  /// Temperature in degrees Celsius, or null for missing readings and older
+  /// records.
   final double? temperature;
   final bool pumpActive;
 
@@ -37,8 +32,8 @@ class MoistureRecord {
 
   DateTime get windowStart => timestamp.subtract(HistoryProvider.windowLength);
 
-  /// Returns null for documents that don't have the required fields, so one
-  /// malformed document can never break the whole screen.
+  /// Returns null if a required field is missing so other records can still
+  /// load.
   static MoistureRecord? fromMap(String id, Map<String, dynamic> data) {
     final ts = data['historyTimeStamp'];
     final moisture = data['averageMoisture'];
@@ -53,13 +48,13 @@ class MoistureRecord {
       averageMoisture: moisture.toDouble(),
       humidity: humidity is num ? humidity.toDouble() : null,
       temperature: temperature is num ? temperature.toDouble() : null,
-      // Older test records stored a pump bitmask (int); treat non-zero as on.
+      // Older records use one bit per pump. Any set bit means a pump ran.
       pumpActive: pump is bool ? pump : (pump is num && pump != 0),
     );
   }
 }
 
-/// Summary of the last 24 hours.
+/// Readings and pump activity over the past 24 hours.
 class HistoryStats {
   final int count;
   final double avgMoisture;
@@ -81,19 +76,17 @@ class HistoryStats {
     required this.lastPump,
   });
 
-  /// Upper bound: an interval counts as "on" if the pump ran at any moment in it.
+  /// Counts the full interval even if the pump ran for only part of it.
   Duration get pumpTimeUpTo => HistoryProvider.windowLength * pumpIntervals;
 
   double get coverage => count / HistoryProvider.expectedPerDay;
 }
 
-// ============================================================ periods
-
 enum ChartRange { hour, day, week, month }
 
-/// A calendar period shown by the chart. `offset` 0 is the current hour /
-/// day / week (Monday to Sunday) / month, 1 is the one before, and so on.
-/// Records belong to a period when start < historyTimeStamp <= end.
+/// An offset of zero selects the current period. Larger offsets go back in
+/// time. Weeks start on Monday. A reading at a period boundary belongs to the
+/// period that ends there.
 class ChartPeriod {
   const ChartPeriod._(this.range, this.offset, this.start, this.end);
 
@@ -145,7 +138,7 @@ class ChartPeriod {
   final DateTime end;
 
   static int maxOffsetFor(ChartRange r) => switch (r) {
-    ChartRange.hour => 168, // one week of hours
+    ChartRange.hour => 168, // Seven days of hourly periods.
     ChartRange.day => 90,
     ChartRange.week => 52,
     ChartRange.month => 24,
@@ -161,12 +154,8 @@ class ChartPeriod {
 
   double get spanMinutes => end.difference(start).inMinutes.toDouble();
 
-  /// Chart resolution. The gateway stores one record per 10 minutes; each
-  /// chart point is the plain average of the records inside its slot:
-  ///  - hour:  the raw 10-minute records (6 points)
-  ///  - day:   one point per hour (up to 6 records each)
-  ///  - week:  one point per calendar day (up to 144 records each)
-  ///  - month: one point per calendar day (up to 144 records each)
+  /// Hourly charts show 10-minute averages. Daily charts group readings by
+  /// hour. Weekly and monthly charts group them by day.
   Duration get bucket => switch (range) {
     ChartRange.hour => windowLength10,
     ChartRange.day => const Duration(hours: 1),
@@ -174,15 +163,15 @@ class ChartPeriod {
     ChartRange.month => const Duration(days: 1),
   };
 
-  /// Points further apart than this are not joined by a line (missing data).
+  /// Leave a gap in the line when readings are farther apart than this.
   Duration get joinGap => switch (range) {
-    ChartRange.hour => const Duration(minutes: 15), // one missing record breaks
-    ChartRange.day => const Duration(minutes: 90), // one missing hour breaks
-    ChartRange.week => const Duration(hours: 36), // one missing day breaks
-    ChartRange.month => const Duration(hours: 36), // one missing day breaks
+    ChartRange.hour => const Duration(minutes: 15),
+    ChartRange.day => const Duration(minutes: 90),
+    ChartRange.week => const Duration(hours: 36),
+    ChartRange.month => const Duration(hours: 36),
   };
 
-  /// Distance between x-axis labels, in minutes.
+  /// Minutes between labels on the time axis.
   double get tickMinutes => switch (range) {
     ChartRange.hour => 10,
     ChartRange.day => 240,
@@ -230,7 +219,7 @@ class ChartPeriod {
   }
 }
 
-/// Average of the records that fall into one chart slot.
+/// Readings averaged over one chart interval.
 class ChartBucket {
   const ChartBucket({
     required this.start,
@@ -247,7 +236,7 @@ class ChartBucket {
   final double moisture;
   final double? humidity;
   final double? temperature;
-  final bool pump; // pump was on at any time in this slot
+  final bool pump; // True if any pump ran during the interval.
   final int count;
 
   DateTime get center => start.add(end.difference(start) ~/ 2);
@@ -303,10 +292,10 @@ class HistoryProvider extends ChangeNotifier {
   static const Duration windowLength = Duration(minutes: 10);
   static const Duration chartSpan = Duration(hours: 24);
 
-  /// A missing window leaves a gap larger than this between two records.
+  /// Maximum expected gap between consecutive records.
   static const Duration maxGap = Duration(minutes: 15);
 
-  /// The latest record is considered stale after this long.
+  /// Age at which the last record becomes stale.
   static const Duration staleAfter = Duration(minutes: 25);
   static const int expectedPerDay = 144;
 
@@ -318,14 +307,14 @@ class HistoryProvider extends ChangeNotifier {
   }) : _db = firestore ?? FirebaseFirestore.instance,
        _deviceId = deviceId {
     if (_deviceId.isEmpty) {
-      _loading = false; // wait for setDevice()
+      _loading = false;
     } else {
       _subscribe();
     }
-    // Re-evaluate "x minutes ago", staleness and the rolling 24 h window.
+    // Update relative times and the 24-hour summary as the clock advances.
     _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
-      // The live query window is fixed when it is created. After a long
-      // uptime, slide it forward so the list does not grow without limit.
+      // Move the query start forward periodically to limit how many records the
+      // listener keeps.
       final since = _streamSince;
       if (_deviceId.isNotEmpty &&
           since != null &&
@@ -344,12 +333,11 @@ class HistoryProvider extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
   Timer? _ticker;
 
-  List<MoistureRecord> _records = const []; // merged view, ascending
-  List<MoistureRecord> _cloudRecords = const []; // Firestore only
+  List<MoistureRecord> _records = const []; // Both sources, oldest first.
+  List<MoistureRecord> _cloudRecords = const [];
 
-  // Records read from the gateway over Bluetooth (not yet uploaded to the
-  // cloud). Merged by id (= window start, same as the Firestore document id),
-  // so a record present in both places is never shown twice.
+  // Pending Bluetooth records use the same window ID as their Firestore copies,
+  // so an uploaded record appears only once.
   List<MoistureRecord> _bleRecords = const [];
 
   List<MoistureRecord> _withBle(List<MoistureRecord> base) {
@@ -360,22 +348,21 @@ class HistoryProvider extends ChangeNotifier {
     return merged;
   }
 
-  /// Called by SensorProvider with the gateway's pending records (BLE source).
+  /// Updates history with records waiting for upload on the gateway.
   void setBleRecords(List<MoistureRecord> records) {
     _bleRecords = records;
-    // Rebuild from the cloud list so dropped / uploaded BLE records vanish.
+    // Rebuild the list so it drops records removed from the gateway queue.
     _records = _withBle(_cloudRecords);
     notifyListeners();
   }
 
-  // Period loading (week / month / older days). The live listener only covers
-  // roughly the last 25 h; older periods are read once and cached.
+  // The live query covers about 25 hours. Fetch older periods on demand.
   DateTime? _streamSince;
   int _dataVersion = 0;
   final Map<String, ({List<MoistureRecord> records, DateTime at})> _cache = {};
   final Map<String, Future<List<MoistureRecord>>> _inflight = {};
 
-  /// Changes whenever cached periods are discarded (refresh / device change).
+  /// Changes when a refresh or device switch clears the period cache.
   int get dataVersion => _dataVersion;
   bool _loading = true;
   bool _fromCache = false;
@@ -383,9 +370,8 @@ class HistoryProvider extends ChangeNotifier {
 
   String get deviceId => _deviceId;
 
-  /// Called by SensorProvider when the connected device is known or changes.
-  /// The last device is kept when the app disconnects, so cached history
-  /// stays visible offline.
+  /// Keeps the last device selected after a disconnect so its history stays
+  /// available offline.
   void setDevice(String id) {
     if (id.isEmpty || id == _deviceId) return;
     _deviceId = id;
@@ -401,8 +387,7 @@ class HistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Forgets everything (used on sign-out so the next account on this phone
-  /// never sees the previous user's history).
+  /// Clears account history on sign-out.
   void reset() {
     _sub?.cancel();
     _sub = null;
@@ -422,14 +407,13 @@ class HistoryProvider extends ChangeNotifier {
 
   bool get loading => _loading;
 
-  /// True while the data comes from the on-device cache (offline).
+  /// Whether Firestore supplied the data from its local cache.
   bool get fromCache => _fromCache;
 
   String? get error => _error;
 
-  /// Query: only the recent window, ordered by the same field, so no
-  /// composite index is required. Reads = the window once, then one per new
-  /// record (Firestore keeps the listener incremental).
+  /// Filter and sort by timestamp so Firestore can serve the live window with
+  /// one field index.
   Query<Map<String, dynamic>> _query() {
     final since = DateTime.now().subtract(chartSpan + const Duration(hours: 1));
     _streamSince = since;
@@ -471,7 +455,7 @@ class HistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Pull-to-refresh: force a read from the server.
+  /// Requests fresh records from the server on pull-to-refresh.
   Future<void> refresh() async {
     if (_deviceId.isEmpty) return;
     _cache.clear();
@@ -487,7 +471,7 @@ class HistoryProvider extends ChangeNotifier {
     }
   }
 
-  /// True when the live listener already holds every record of [p].
+  /// Whether the live query covers all of [p].
   bool canServeLive(ChartPeriod p) =>
       _streamSince != null && !p.start.isBefore(_streamSince!);
 
@@ -498,9 +482,8 @@ class HistoryProvider extends ChangeNotifier {
           )
           .toList();
 
-  /// One-off read of a period. Past periods are cached for the session;
-  /// periods that include "now" are re-read after 2 minutes. Offline, the
-  /// Firestore SDK answers from its local cache.
+  /// Caches past periods for the session. Periods that include the current time can be
+  /// fetched again after two minutes. Offline reads use the Firestore cache.
   Future<List<MoistureRecord>> loadPeriod(ChartPeriod p, {bool force = false}) {
     if (_deviceId.isEmpty) return Future.value(const []);
     if (canServeLive(p)) return Future.value(liveFor(p));
@@ -545,10 +528,10 @@ class HistoryProvider extends ChangeNotifier {
     return future;
   }
 
-  /// Newest first, everything fetched (about the last 25 h).
+  /// All fetched records, most recent first.
   List<MoistureRecord> get history => _records.reversed.toList();
 
-  /// Chronological, exactly the last 24 hours.
+  /// Records from the past 24 hours, oldest first.
   List<MoistureRecord> get last24h {
     final cutoff = DateTime.now().subtract(chartSpan);
     return _records.where((r) => r.timestamp.isAfter(cutoff)).toList();
@@ -583,7 +566,7 @@ class HistoryProvider extends ChangeNotifier {
       if (x.averageMoisture > hi.averageMoisture) hi = x;
       if (x.pumpActive) {
         pump++;
-        lastPump = x.timestamp; // ascending, so the last one wins
+        lastPump = x.timestamp; // Later readings replace earlier pump times.
       }
     }
     return HistoryStats(

@@ -13,27 +13,15 @@ import '../widgets/app_notice.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/shell_scope.dart';
 
-/// Irrigation settings screen.
-///
-/// Layout (top → bottom), all sized at a fixed 1.0 scale and wrapped in a
-/// [FittedBox] (same strategy as the dashboard) so EVERYTHING always fits
-/// above the navigation bar without scrolling:
-///
-///   Status banner ............. only when there is something to report
-///   Current configuration ..... active preset, reset, current values
-///   Irrigation parameters ..... two slim inline rows (threshold, duration)
-///   Plant presets ............. built-in tiles + "My presets" row
-///
-/// While the keyboard is open the page switches to a scroll view so the text
-/// fields stay usable instead of the whole page shrinking.
+/// Edits the moisture threshold, pump duration and plant presets. The page
+/// scrolls while the keyboard is open so the fields stay within reach.
 class ThresholdScreen extends StatelessWidget {
   const ThresholdScreen({super.key});
 
-  // Brand colors (same teal family used across the app)
   static const Color _teal = Color(0xFF2E9E9E);
   static const Color _tealDark = Color(0xFF1A6B6B);
 
-  // Built-in presets: name, threshold (%), duration (sec)
+  // Preset thresholds are percentages and pump durations are in seconds.
   static const List<_Preset> _builtIn = [
     _Preset('Tomato', 45, 25),
     _Preset('Eggplant', 35, 40),
@@ -45,17 +33,13 @@ class ThresholdScreen extends StatelessWidget {
 
   static const double _tileHeight = 48;
 
-  // ------------------------------------------------------------
-  // ACTIONS
-  // ------------------------------------------------------------
-
   void _setValues(ThresholdProvider p, {int? threshold, int? duration}) {
     if (threshold != null) p.irrigationThreshold = threshold.toDouble();
     if (duration != null) p.pumpDuration = duration;
     p.syncSettingsToFirestore();
   }
 
-  /// Name of the preset whose values match the current settings, if any.
+  /// The preset matching the current threshold and duration, if one exists.
   String? _activePresetName(ThresholdProvider p, int threshold, int duration) {
     for (final preset in _builtIn) {
       if (preset.threshold == threshold && preset.duration == duration) {
@@ -273,10 +257,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // BUILD
-  // ------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final body = SafeArea(
@@ -326,7 +306,6 @@ class ThresholdScreen extends StatelessWidget {
                 ),
               );
 
-              // Keyboard open: scroll so the text fields stay reachable.
               if (keyboard > 0) {
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
@@ -337,8 +316,6 @@ class ThresholdScreen extends StatelessWidget {
                 );
               }
 
-              // Normal: scale the whole page down if it is taller than the
-              // space available, so all content always fits.
               return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: FittedBox(
@@ -353,7 +330,7 @@ class ThresholdScreen extends StatelessWidget {
       ),
     );
 
-    // Inside MainNavigationScreen the header + background are fixed and shared.
+    // The navigation screen supplies the shared header and background.
     if (ShellScope.isActive(context)) return body;
 
     return GradientBackground(
@@ -361,11 +338,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // SHARED HELPERS
-  // ------------------------------------------------------------
-
-  /// Section title, same style as the dashboard (icon + bold title).
   Widget _sectionTitle(String title, {Widget? trailing}) {
     return SizedBox(
       height: 28,
@@ -390,7 +362,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  /// Small uppercase label for a group inside a card.
   Widget _groupLabel({required String label, String? badge, String? hint}) {
     return SizedBox(
       height: 16,
@@ -438,10 +409,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // STATUS BANNER (not connected / Bluetooth command progress / errors)
-  // ------------------------------------------------------------
-
   _BannerInfo? _bannerInfo(ThresholdProvider p) {
     final result = p.lastCommandResult;
 
@@ -475,7 +442,7 @@ class ThresholdScreen extends StatelessWidget {
           icon: AppNotice.iconOf(NoticeKind.error),
         );
       }
-      // still being delivered to the pump node
+      // The gateway is still waiting for the pump node.
       return _BannerInfo(
         message: result.message,
         kind: NoticeKind.info,
@@ -499,10 +466,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // CURRENT CONFIGURATION
-  // ------------------------------------------------------------
-
   Widget _buildSummaryCard({
     required int threshold,
     required int duration,
@@ -519,8 +482,7 @@ class ThresholdScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Takes all the width the Reset button leaves, so the preset
-              // name is shown in full (wraps to a 2nd line if it is long).
+              // Allow long preset names to wrap beside the reset button.
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -669,10 +631,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // IRRIGATION PARAMETERS (two slim inline rows)
-  // ------------------------------------------------------------
-
   Widget _buildParametersCard(ThresholdProvider p) {
     return _glassCard(
       padding: 8,
@@ -710,7 +668,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  /// One slim row: icon, title/subtitle on the left, stepper on the right.
   Widget _parameterRow({
     required IconData icon,
     required String title,
@@ -761,10 +718,6 @@ class ThresholdScreen extends StatelessWidget {
       ),
     );
   }
-
-  // ------------------------------------------------------------
-  // PLANT PRESETS (Built-in → My presets)
-  // ------------------------------------------------------------
 
   Widget _addPresetButton(BuildContext context, ThresholdProvider p) {
     return ElevatedButton.icon(
@@ -828,7 +781,7 @@ class ThresholdScreen extends StatelessWidget {
             hint: custom.isEmpty ? null : 'Hold to delete',
           ),
           const SizedBox(height: 6),
-          // Fixed-height row: page height never depends on preset count.
+          // Keep the page height steady as users add presets.
           SizedBox(
             height: _tileHeight,
             child:
@@ -972,10 +925,6 @@ class ThresholdScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // GLASS CARD
-  // ------------------------------------------------------------
-
   Widget _glassCard({required Widget child, double padding = 16}) {
     return SizedBox(
       width: double.infinity,
@@ -1027,17 +976,9 @@ class _BannerInfo {
   });
 }
 
-// ==============================================================
-// VALUE STEPPER  ( −  [ 45 % ]  + )   — compact
-// ==============================================================
-
-/// Slider-free numeric input.
-///
-/// * Tap − / + for single steps, press and hold to repeat.
-/// * Type a value directly; it applies live and is clamped on submit / blur.
-/// * [onChanged] fires on every change (local state only).
-/// * [onCommit] fires once when the interaction ends (release / blur), so the
-///   provider syncs to Firestore without being spammed while holding +/-.
+/// Supports typing, tapping and holding a step button. [onChanged] updates the
+/// displayed value. [onCommit] saves it when the interaction ends. Typed values
+/// are limited to the allowed range on submit or focus loss.
 class _ValueStepper extends StatefulWidget {
   final int value;
   final int min;
@@ -1073,7 +1014,7 @@ class _ValueStepperState extends State<_ValueStepper> {
   @override
   void didUpdateWidget(covariant _ValueStepper old) {
     super.didUpdateWidget(old);
-    // Follow +/- / preset / reset changes while the field isn't being edited.
+    // Update the field after an external change unless the user is typing.
     if (!_focus.hasFocus && _controller.text != '${widget.value}') {
       _controller.text = '${widget.value}';
     }
@@ -1176,7 +1117,7 @@ class _ValueStepperState extends State<_ValueStepper> {
   }
 }
 
-/// Small circular +/- button: steps once on press, then repeats while held.
+/// Steps once on press and repeats while held.
 class _RepeatStepButton extends StatefulWidget {
   final IconData icon;
   final String tooltip;

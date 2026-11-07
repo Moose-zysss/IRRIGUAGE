@@ -1,8 +1,5 @@
-// lib/services/ble_protocol.dart
-//
-// Pure-Dart definition of the Irrigauge gateway BLE protocol v1.
-// Must stay in sync with firmware/ble_gateway.h (the byte layouts are
-// documented there). No Flutter / plugin imports so it can be unit-tested.
+// Bluetooth protocol v1. Keep packet layouts in sync with the gateway's
+// ble_gateway.h.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -33,15 +30,15 @@ class BleUuids {
 class BleProto {
   static const int version = 1;
   static const int invalid = 0xFF;
-  static const int invalidTemp = 0x7FFF; // int16 "no reading" marker
+  static const int invalidTemp = 0x7FFF; // Missing temperature in a signed 16-bit field.
   static const int liveLength = 19;
-  static const int legacyLiveLength = 17; // firmware without temperature
-  static const int maxDurationS = 900; // gateway CONFIG_MAX_DURATION_S
+  static const int legacyLiveLength = 17; // Packet size before firmware added temperature.
+  static const int maxDurationS = 900; // Matches CONFIG_MAX_DURATION_S in the gateway.
   static const int maxHistoryRequest = 10;
-  static const int historyRecordFormat = 1; // highest layout this app parses
+  static const int historyRecordFormat = 1; // Latest supported history layout.
 }
 
-/// Thrown for malformed / truncated / incompatible payloads.
+/// Indicates an incomplete, invalid or unsupported packet.
 class BleProtocolException implements Exception {
   final String message;
 
@@ -65,8 +62,6 @@ int _int(Map<String, dynamic> m, String k) {
   if (v is num) return v.toInt();
   throw BleProtocolException('Missing field "$k"');
 }
-
-// ---------------------------------------------------------------- DEVINFO
 
 class GatewayInfo {
   final int protocol;
@@ -96,28 +91,28 @@ class GatewayInfo {
   }
 }
 
-// ---------------------------------------------------------------- LIVE
-
 class LiveSnapshot {
-  /// Null = that sensor is not reporting (0xFF from the gateway).
+  /// Null when the gateway reports a missing reading (0xFF).
   final int? moisture1;
   final int? moisture2;
   final int? moisture3;
   final int? humidity;
 
-  /// Degrees Celsius (0.1 resolution). Null = not reporting / old firmware.
+  /// Temperature in tenths of a degree, exposed as degrees Celsius. Older
+  /// firmware omits this field.
   final double? temperature;
   final bool pump1;
   final bool pump2;
   final bool pump3;
 
-  /// Gateway rule: a LoRa packet arrived within its sensor timeout (30 s).
+  /// Whether the gateway received a LoRa packet within its 30-second sensor
+  /// timeout.
   final bool fresh;
 
-  /// True once the gateway has received at least one packet since it booted.
+  /// Whether the gateway has received a packet since startup.
   final bool haveData;
 
-  /// Seconds since the gateway's last LoRa packet, null = never.
+  /// Seconds since the last LoRa packet, or null before the first packet.
   final int? ageSec;
   final int seq1;
   final int seq2;
@@ -160,10 +155,11 @@ class LiveSnapshot {
     final flags = b.getUint8(1);
     int? pct(int i) {
       final v = b.getUint8(i);
-      return v <= 100 ? v : null; // 0xFF (or any junk) = no reading
+      return v <= 100 ? v : null; // Values above 100 indicate a missing reading.
     }
 
-    // Bytes 17-18: int16 LE, tenths of a degree C. 0x7FFF = no reading.
+    // Bytes 17 and 18 hold signed little-endian tenths of a degree. The gateway
+    // sends 0x7FFF when temperature is unavailable.
     double? temp;
     if (data.length >= BleProto.liveLength) {
       final raw = b.getInt16(17, Endian.little);
@@ -196,10 +192,8 @@ class LiveSnapshot {
   }
 }
 
-// ---------------------------------------------------------------- STATUS
-
 class GatewayStatus {
-  final String link; // ETH | WIFI | NONE
+  final String link; // Gateway link values are ETH, WIFI and NONE.
   final bool firebaseReady;
   final bool clockSynced;
   final bool sdReady;
@@ -231,10 +225,8 @@ class GatewayStatus {
   }
 }
 
-// ---------------------------------------------------------------- SETTINGS
-
 class GatewaySettings {
-  final bool known; // false = gateway never received a configuration
+  final bool known; // False until the gateway receives its first configuration.
   final int revision;
   final int thresholdPct;
   final int durationS;
@@ -267,8 +259,6 @@ class GatewaySettings {
     );
   }
 }
-
-// ---------------------------------------------------------------- COMMAND
 
 enum CommandStage {
   received,
@@ -353,8 +343,8 @@ class CommandResult {
   }
 }
 
-/// Builds the 7-byte settings command. Throws [ArgumentError] on bad values so
-/// an invalid request never reaches the radio.
+/// Encodes a seven-byte settings command. Values outside the supported range
+/// throw [ArgumentError].
 Uint8List encodeSettingsCommand({
   required int requestId,
   required int thresholdPct,
@@ -388,8 +378,6 @@ Uint8List encodeSettingsCommand({
   return b;
 }
 
-// ---------------------------------------------------------------- HISTORY
-
 Uint8List encodeHistoryRequest({
   required int requestId,
   required int offset,
@@ -414,12 +402,14 @@ Uint8List encodeHistoryRequest({
 }
 
 class GatewayHistoryRecord {
-  /// UTC epoch seconds of the window START (also the Firestore document id).
+  /// Start of the window in UTC epoch seconds. Firestore uses this as the
+  /// document ID.
   final int windowStart;
   final int averageMoisture;
   final int? averageHumidity;
 
-  /// Degrees Celsius (0.1 resolution). Null = no reading / old firmware.
+  /// Temperature in degrees Celsius, or null if missing or omitted by older
+  /// firmware.
   final double? averageTemperature;
   final bool pumpOn;
 
@@ -438,7 +428,7 @@ class GatewayHistoryRecord {
       ).toLocal();
 }
 
-/// Collects the notification pages of ONE history request.
+/// Collects history pages for a single request.
 class HistoryAssembler {
   HistoryAssembler(this.requestId);
 
@@ -448,8 +438,8 @@ class HistoryAssembler {
   int total = 0;
   int next = 0;
 
-  /// Returns true when the summary page (end of response) was processed.
-  /// Pages for other request ids are ignored. Malformed pages throw.
+  /// Returns true on the final summary page. Ignores other request IDs and
+  /// throws on malformed pages.
   bool add(List<int> data) {
     if (data.length < 5) {
       throw const BleProtocolException('History page too short');
@@ -472,8 +462,8 @@ class HistoryAssembler {
     }
 
     final n = b.getUint8(3);
-    // Byte 4 = record layout: 0 = 7-byte records (firmware without
-    // temperature), 1 = 9-byte records with an int16 temperature.
+    // Byte 4 selects the record layout. Format 0 uses seven bytes. Format 1
+    // adds a signed two-byte temperature.
     final fmt = b.getUint8(4);
     if (fmt > BleProto.historyRecordFormat) {
       throw BleProtocolException('Unsupported history record format $fmt');
@@ -487,11 +477,11 @@ class HistoryAssembler {
       final m = b.getUint8(o + 4);
       final h = b.getUint8(o + 5);
       final pf = b.getUint8(o + 6);
-      if (m > 100) continue; // never accept an impossible average
+      if (m > 100) continue;
 
       double? temp;
       if (fmt >= 1) {
-        final raw = b.getInt16(o + 7, Endian.little); // tenths of a degree C
+        final raw = b.getInt16(o + 7, Endian.little); // Tenths of a degree Celsius.
         if (raw != BleProto.invalidTemp && raw >= -400 && raw <= 1250) {
           temp = raw / 10.0;
         }

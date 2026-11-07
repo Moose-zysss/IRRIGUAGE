@@ -12,7 +12,6 @@ import '../screens/qr_scanner_screen.dart';
 import 'app_notice.dart';
 import 'gradient_background.dart';
 
-/// Design tokens shared by this screen. Keep in sync with the rest of the app.
 class _T {
   static const teal = Color(0xFF2E9E9E);
   static const tealTint = Color(0xFFE8F5F5);
@@ -27,7 +26,7 @@ class _T {
   static const rSheet = 40.0;
 }
 
-/// Outcome of validating a Device ID against Firestore.
+/// Result of checking the device ID against Firestore.
 enum _DeviceCheck { found, notFound, unreachable }
 
 class ConnectionScreen extends StatefulWidget {
@@ -38,13 +37,12 @@ class ConnectionScreen extends StatefulWidget {
 }
 
 class _ConnectionScreenState extends State<ConnectionScreen> {
-  // Remote is the default method
   String _connectionMethod = 'internet';
   final TextEditingController _deviceIdController = TextEditingController();
 
   bool _isScanning = false;
   final List<BleScanResult> _availableDevices = [];
-  String? _selectedDevice; // BLE platform id of the chosen gateway
+  String? _selectedDevice; // Platform Bluetooth ID of the selected gateway.
   bool _isConnecting = false;
   String? _bleStatusText;
   StreamSubscription<List<BleScanResult>>? _scanSub;
@@ -63,8 +61,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     super.dispose();
   }
 
-  // ───────────────────────────── Logic ─────────────────────────────
-
   void _onBleState() {
     if (!mounted || !_isConnecting || _connectionMethod != 'bluetooth') return;
     final text = switch (BleGatewayService().state) {
@@ -78,13 +74,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
-  /// Cheap pre-check that a network interface is up. This is only a fast-fail
-  /// for the UX: it cannot tell Wi-Fi-without-internet apart from real
-  /// connectivity, so the server round-trip in [_validateDeviceInFirestore]
-  /// remains the source of truth.
-  ///
-  /// connectivity_plus 6.x returns a List, older versions a single value;
-  /// handle both so the check can never silently pass.
+  /// Check for a network interface first. The server request confirms that
+  /// Firestore is reachable.
   Future<bool> _hasInternet() async {
     final dynamic result = await Connectivity().checkConnectivity();
     if (result is List) {
@@ -131,8 +122,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 
-  // Bluetooth is a local, independent flow: no internet and no Firestore.
-  // It succeeds only after the gateway itself reported the entered Device ID.
+  // Bluetooth pairing succeeds only after the gateway reports the ID entered by
+  // the user.
   Future<void> _connectBluetooth(String deviceId) async {
     final bleId = _selectedDevice;
     if (bleId == null) {
@@ -161,7 +152,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         bleDeviceId: bleId,
         expectedGatewayId: deviceId,
       );
-      // Only now is the link real and the identity verified.
       ConnectionService().connect(info.id, 'bluetooth');
       if (!mounted) return;
       setState(() {
@@ -182,11 +172,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
-  /// Verifies the Device ID against Firestore using the *server* only.
-  ///
-  /// A default `get()` silently falls back to the local cache when offline,
-  /// which made previously-seen IDs "validate" without any connection.
-  /// `Source.server` forces a real round-trip and throws when unreachable.
+  /// Require a server response when verifying an ID. A cached device document
+  /// can remain on the phone after the device is removed.
   Future<_DeviceCheck> _validateDeviceInFirestore(String deviceId) async {
     try {
       final doc = await FirebaseFirestore.instance
@@ -195,7 +182,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           .get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 8));
 
-      // Defensive: never trust cached data for an auth-style check.
       if (doc.metadata.isFromCache) return _DeviceCheck.unreachable;
 
       return doc.exists ? _DeviceCheck.found : _DeviceCheck.notFound;
@@ -212,7 +198,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   Future<void> _connect() async {
-    if (_isConnecting) return; // ignore double taps / repeated submits
+    if (_isConnecting) return;
     FocusScope.of(context).unfocus();
 
     final deviceId = _deviceIdController.text.trim();
@@ -250,13 +236,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           _showSuccessDialog(deviceId, 'Remote access via Device ID');
       }
     } finally {
-      // Single place that always clears the busy state.
       if (mounted) setState(() => _isConnecting = false);
     }
   }
 
-  /// The scanner only supplies the Device ID. The connection method and
-  /// gateway are always chosen by the user below.
+  /// Scanning fills in the device ID. The user still chooses the connection
+  /// method and gateway.
   Future<void> _scanQr() async {
     FocusScope.of(context).unfocus();
     final id = await Navigator.push<String>(
@@ -273,8 +258,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     });
     _showInfo('Device ID filled in: $id');
   }
-
-  // ───────────────────────────── Feedback ─────────────────────────────
 
   void _showInfo(String msg) => AppNotice.info(msg);
 
@@ -380,8 +363,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           ),
     );
   }
-
-  // ───────────────────────────── UI ─────────────────────────────
 
   InputBorder _fieldBorder(Color color, [double width = 1]) =>
       OutlineInputBorder(
@@ -778,8 +759,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 }
-
-// ───────────────────────────── Components ─────────────────────────────
 
 class _StepHeader extends StatelessWidget {
   final String step;

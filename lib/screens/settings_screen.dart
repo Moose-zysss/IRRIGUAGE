@@ -72,8 +72,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmDisconnect() =>
       ConnectionActions.confirmDisconnect(context);
 
-  // ---------------------------------------------------------------- build
-
   @override
   Widget build(BuildContext context) {
     final body = SafeArea(
@@ -105,15 +103,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    // Inside MainNavigationScreen the header + background are fixed and shared.
+    // The navigation screen already supplies the header and background.
     if (ShellScope.isActive(context)) return body;
 
     return GradientBackground(
       child: Column(children: [const AppHeader(), Expanded(child: body)]),
     );
   }
-
-  // -------------------------------------------------------------- account
 
   Widget _buildProfileCard() {
     final photo = widget.user.photoURL;
@@ -200,8 +196,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // --------------------------------------------------------------- device
-
   Widget _buildDeviceCard() {
     return ListenableBuilder(
       listenable: ConnectionService(),
@@ -217,7 +211,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Status first – always visible (Nielsen #1)
               Row(
                 children: [
                   Container(
@@ -327,8 +320,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // ---------------------------------------------------------- preferences
-
   Widget _buildPreferencesCard() {
     return AppGlassCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -355,8 +346,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _savePreferences();
   }
 
-  // ------------------------------------------------------- help & support
-
   Widget _buildHelpCard() {
     return AppGlassCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -379,8 +368,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
-  // ----------------------------------------------------------------- about
 
   Widget _buildAboutCard() {
     return AppGlassCard(

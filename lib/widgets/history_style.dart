@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../providers/history_provider.dart';
 
-/// Shared look for the history chart and the readings page.
+/// Styles shared by the history chart and readings list.
 class HistoryStyle {
   HistoryStyle._();
 
@@ -11,11 +11,11 @@ class HistoryStyle {
   static const Color humidity = Color(0xFFFF9800);
   static const Color pump = Color(0xFF5CC8FF);
 
-  // Below 30 dry, 30 to 70 optimal, 70 and above wet.
+  // Moisture below 30% is dry. Readings from 30% to below 70% are optimal.
+  // Higher readings are wet.
   static const double dryBelow = 30;
   static const double wetFrom = 70;
 
-  // One set of text styles so every card reads the same.
   static const TextStyle title = TextStyle(
     color: Colors.white,
     fontSize: 16,
@@ -71,7 +71,7 @@ class HistoryStyle {
     return m == 0 ? '${d.inHours} h' : '${d.inHours} h $m min';
   }
 
-  /// "2:10 – 2:20 PM" for a 10-minute record.
+  /// Formats the start and end of a 10-minute recording window.
   static String windowLabel(MoistureRecord r) {
     final s = r.windowStart, e = r.timestamp;
     final sameHalf = (s.hour ~/ 12) == (e.hour ~/ 12);

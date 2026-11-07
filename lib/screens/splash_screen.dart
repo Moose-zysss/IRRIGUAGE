@@ -84,10 +84,8 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              // Top spacer – increased to push content down
               const Spacer(flex: 3),
 
-              // Logo + title (centered)
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -147,13 +145,10 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
 
-              // Flexible spacer to push loading section down
               const Spacer(flex: 2),
 
-              // Loading section – pushed to bottom
               Column(
                 children: [
-                  // Progress bar
                   SizedBox(
                     width: 200 * scale,
                     child: ClipRRect(
@@ -170,7 +165,6 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  // Status text – NOW BELOW the progress bar
                   Text(
                     _statusMessage,
                     style: TextStyle(
@@ -183,7 +177,6 @@ class _SplashScreenState extends State<SplashScreen>
                 ],
               ),
 
-              // Bottom spacing
               const SizedBox(height: 32),
             ],
           ),

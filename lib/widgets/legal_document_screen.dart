@@ -1,23 +1,19 @@
-// lib/widgets/legal_document_screen.dart
-//
-// Shared reading layout for the Terms and Conditions and the Privacy Policy.
-// The text itself lives in terms_screen.dart and privacy_screen.dart.
+// Shared layout for the terms and privacy policy.
 
 import 'package:flutter/material.dart';
 
 import 'app_ui.dart';
 
-/// Values both documents share. Change them here once.
 class LegalInfo {
   LegalInfo._();
 
   static const String contactEmail = 'irrigauge@gmail.com';
 
-  /// Update whenever either document changes.
+  /// Update the date when either document changes.
   static const String lastUpdated = 'September 05, 2026';
 }
 
-/// A bullet with a bold lead-in, e.g. "Camera. To scan a Device ID QR code."
+/// List item with a bold introductory label.
 class LegalPoint {
   final String lead;
   final String text;
@@ -30,7 +26,7 @@ class LegalSection {
   final List<String> paragraphs;
   final List<LegalPoint> points;
 
-  /// Paragraphs that follow the bullet points.
+  /// Paragraphs displayed after the list.
   final List<String> after;
 
   const LegalSection(
@@ -46,7 +42,7 @@ class LegalDocumentScreen extends StatelessWidget {
   final String intro;
   final List<LegalSection> sections;
 
-  /// Optional link to the companion document.
+  /// Optional link between the terms and privacy policy.
   final Widget? footer;
 
   const LegalDocumentScreen({
@@ -180,7 +176,6 @@ class _PointRow extends StatelessWidget {
   }
 }
 
-/// "Also read: …" tile shown under a document.
 class LegalCrossLink extends StatelessWidget {
   final IconData icon;
   final String title;

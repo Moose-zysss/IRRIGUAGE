@@ -1,5 +1,3 @@
-// lib/providers/threshold_provider.dart
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -37,9 +35,6 @@ class CustomPreset {
 }
 
 class ThresholdProvider extends ChangeNotifier {
-  // ============================================================
-  // LOCAL STORAGE KEYS
-  // ============================================================
 
   static const String _irrigationKey = 'irrigation_threshold';
 
@@ -49,11 +44,7 @@ class ThresholdProvider extends ChangeNotifier {
 
   static const String _customPresetsKey = 'custom_presets';
 
-  // ============================================================
-  // FIRESTORE FIELD NAMES
-  // ============================================================
-
-  // Firestore collection holding per-device settings (read AND write).
+  // Firestore collection for settings keyed by device ID.
   static const String settingsCollection = 'thresholds';
 
   static const String durationField = 'duration';
@@ -62,17 +53,9 @@ class ThresholdProvider extends ChangeNotifier {
 
   static const String irrigationModeField = 'irrigationMode';
 
-  // ============================================================
-  // DEFAULT VALUES
-  // ============================================================
-
   static const double defaultThreshold = 45.0;
   static const int defaultDuration = 30;
   static const String defaultMode = 'auto';
-
-  // ============================================================
-  // VALUES
-  // ============================================================
 
   final SharedPreferences _prefs;
 
@@ -84,43 +67,34 @@ class ThresholdProvider extends ChangeNotifier {
 
   List<CustomPreset> _customPresets = [];
 
-  // ============================================================
-  // FIRESTORE
-  // ============================================================
-
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _firestoreSubscription;
 
   String? _listeningDeviceId;
 
-  // ============================================================
-  // BLUETOOTH (local) SETTINGS PATH
-  //
-  // Only threshold + duration exist on the gateway / pump node. The
-  // irrigation mode is an app-side setting and is NOT applied by the
-  // hardware, over BLE or remotely.
-  // ============================================================
+  // The gateway accepts threshold and duration changes. Irrigation mode is
+  // stored by the app.
 
   StreamSubscription<GatewaySettings>? _bleSettingsSub;
   StreamSubscription<CommandResult>? _bleResultSub;
   CommandResult? _lastCommandResult;
   String? _lastBleError;
   bool _commandInFlight = false;
-  Timer? _cmdTimeout; // clears _commandInFlight if the pump node never answers
-  Timer? _bleDebounce; // collapses rapid slider / +- changes into one command
+  Timer? _cmdTimeout; // Release the pending command if the pump never replies.
+  Timer? _bleDebounce; // Combine rapid control changes into one transmission.
   static const Duration _cmdTimeoutAfter = Duration(seconds: 45);
   static const Duration _bleDebounceFor = Duration(milliseconds: 400);
 
-  /// Latest progress of a settings change sent over Bluetooth.
+  /// Progress of the latest Bluetooth settings command.
   CommandResult? get lastCommandResult => _lastCommandResult;
 
-  /// Last Bluetooth send error (null when none).
+  /// Error from the last Bluetooth settings command, if any.
   String? get lastBleError => _lastBleError;
 
   bool get usingBluetooth =>
       ConnectionService().isConnected && ConnectionService().isBluetooth;
 
-  /// A device is paired and connected, so changes actually reach the pump.
+  /// Whether settings can be sent to the paired device.
   bool get hasDevice =>
       ConnectionService().isConnected &&
       ConnectionService().connectedDeviceId.isNotEmpty;
@@ -134,10 +108,6 @@ class ThresholdProvider extends ChangeNotifier {
     _onConnectionChanged();
   }
 
-  // ============================================================
-  // LOCAL SETTINGS
-  // ============================================================
-
   void _loadLocalSettings() {
     _irrigationThreshold = _prefs.getDouble(_irrigationKey) ?? defaultThreshold;
 
@@ -145,17 +115,12 @@ class ThresholdProvider extends ChangeNotifier {
 
     _irrigationMode = _prefs.getString(_irrigationModeKey) ?? defaultMode;
 
-    // Safety limits.
     _irrigationThreshold = _irrigationThreshold.clamp(0.0, 100.0);
 
     _pumpDuration = _pumpDuration.clamp(PumpLimits.min, PumpLimits.max);
 
     _irrigationMode = _normalizeMode(_irrigationMode);
   }
-
-  // ============================================================
-  // CUSTOM PRESETS
-  // ============================================================
 
   void _loadCustomPresets() {
     final stored = _prefs.getString(_customPresetsKey);
@@ -190,10 +155,6 @@ class ThresholdProvider extends ChangeNotifier {
     _prefs.setString(_customPresetsKey, json);
   }
 
-  // ============================================================
-  // GETTERS
-  // ============================================================
-
   double get irrigationThreshold => _irrigationThreshold;
 
   int get pumpDuration => _pumpDuration;
@@ -205,10 +166,6 @@ class ThresholdProvider extends ChangeNotifier {
   bool get isManualMode => _irrigationMode == 'manual';
 
   List<CustomPreset> get customPresets => List.unmodifiable(_customPresets);
-
-  // ============================================================
-  // THRESHOLD SETTER
-  // ============================================================
 
   set irrigationThreshold(double value) {
     final clamped = value.clamp(0.0, 100.0);
@@ -224,10 +181,6 @@ class ThresholdProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ============================================================
-  // DURATION SETTER
-  // ============================================================
-
   set pumpDuration(int value) {
     final clamped = value.clamp(PumpLimits.min, PumpLimits.max);
 
@@ -241,10 +194,6 @@ class ThresholdProvider extends ChangeNotifier {
 
     notifyListeners();
   }
-
-  // ============================================================
-  // IRRIGATION MODE
-  // ============================================================
 
   void setIrrigationMode(String mode, {bool syncToFirestore = true}) {
     final normalized = _normalizeMode(mode);
@@ -268,10 +217,6 @@ class ThresholdProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================================
-  // TOGGLE AUTO / MANUAL
-  // ============================================================
-
   void toggleIrrigationMode() {
     if (isAutoMode) {
       setIrrigationMode('manual');
@@ -279,10 +224,6 @@ class ThresholdProvider extends ChangeNotifier {
       setIrrigationMode('auto');
     }
   }
-
-  // ============================================================
-  // NORMALIZE MODE
-  // ============================================================
 
   String _normalizeMode(String mode) {
     final normalized = mode.trim().toLowerCase();
@@ -293,10 +234,6 @@ class ThresholdProvider extends ChangeNotifier {
 
     return 'auto';
   }
-
-  // ============================================================
-  // CONNECTION CHANGE
-  // ============================================================
 
   void _onConnectionChanged() {
     final connection = ConnectionService();
@@ -317,18 +254,11 @@ class ThresholdProvider extends ChangeNotifier {
       _stopBleSettings();
       _stopFirestoreListener();
     }
-    // Lets the Threshold screen show / hide its "not connected" banner.
+    // Update the settings screen when the connection changes.
     notifyListeners();
   }
 
-  // ============================================================
-  // FIRESTORE LISTENER
-  //
-  // READS:
-  //
-  // thresholds/{deviceId}
-  //
-  // ============================================================
+  // Listen for changes to thresholds/{deviceId}.
 
   void _startFirestoreListener(String deviceId) {
     if (_listeningDeviceId == deviceId && _firestoreSubscription != null) {
@@ -372,16 +302,8 @@ class ThresholdProvider extends ChangeNotifier {
     debugPrint('Listening to $settingsCollection/$deviceId');
   }
 
-  // ============================================================
-  // UPDATE FROM FIRESTORE
-  // ============================================================
-
   void _updateFromFirestore(Map<String, dynamic> data) {
     bool changed = false;
-
-    // ------------------------------------------------------------
-    // thresholdPercentage
-    // ------------------------------------------------------------
 
     if (data.containsKey(thresholdPercentageField)) {
       final value = _parseInt(data[thresholdPercentageField]);
@@ -397,10 +319,6 @@ class ThresholdProvider extends ChangeNotifier {
       }
     }
 
-    // ------------------------------------------------------------
-    // duration
-    // ------------------------------------------------------------
-
     if (data.containsKey(durationField)) {
       final value = _parseInt(data[durationField]);
 
@@ -414,10 +332,6 @@ class ThresholdProvider extends ChangeNotifier {
         changed = true;
       }
     }
-
-    // ------------------------------------------------------------
-    // irrigationMode
-    // ------------------------------------------------------------
 
     if (data.containsKey(irrigationModeField)) {
       final mode = _normalizeMode(
@@ -438,17 +352,10 @@ class ThresholdProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================================
-  // SYNC SETTINGS TO FIRESTORE
-  //
-  // WRITES TO:
-  //
-  // thresholds/{deviceId}
-  //
-  // ============================================================
+  // Save this device's settings to thresholds/{deviceId}.
 
   Future<void> syncSettingsToFirestore() async {
-    // Bluetooth is active: use the gateway's own configuration pipeline.
+    // Send local changes through the connected gateway.
     if (usingBluetooth) {
       _bleDebounce?.cancel();
       _bleDebounce = Timer(_bleDebounceFor, _sendSettingsOverBle);
@@ -489,10 +396,6 @@ class ThresholdProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================================
-  // RESET
-  // ============================================================
-
   Future<void> resetToDefaults() async {
     _irrigationThreshold = defaultThreshold;
 
@@ -510,10 +413,6 @@ class ThresholdProvider extends ChangeNotifier {
 
     await syncSettingsToFirestore();
   }
-
-  // ============================================================
-  // CUSTOM PRESETS
-  // ============================================================
 
   void addCustomPreset(CustomPreset preset) {
     _customPresets.add(preset);
@@ -535,10 +434,6 @@ class ThresholdProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ============================================================
-  // INTEGER PARSER
-  // ============================================================
-
   int _parseInt(dynamic value) {
     if (value == null) {
       return 0;
@@ -559,10 +454,6 @@ class ThresholdProvider extends ChangeNotifier {
     return 0;
   }
 
-  // ============================================================
-  // STOP FIRESTORE LISTENER
-  // ============================================================
-
   void _stopFirestoreListener() {
     _firestoreSubscription?.cancel();
 
@@ -570,10 +461,6 @@ class ThresholdProvider extends ChangeNotifier {
 
     _listeningDeviceId = null;
   }
-
-  // ============================================================
-  // BLUETOOTH SETTINGS
-  // ============================================================
 
   void _startBleSettings() {
     _stopBleSettings();
@@ -602,8 +489,8 @@ class ThresholdProvider extends ChangeNotifier {
     _commandInFlight = false;
   }
 
-  /// Adopt what the gateway really has. Skipped while one of our own commands
-  /// is still in flight so an older echo cannot revert the user's new value.
+  /// Wait for the current command to finish before applying reported settings.
+  /// An earlier response may still contain the old values.
   void _applyGatewaySettings(GatewaySettings s) {
     if (!s.known || _commandInFlight) return;
 
@@ -648,7 +535,7 @@ class ThresholdProvider extends ChangeNotifier {
         thresholdPct: _irrigationThreshold.round().clamp(0, 100),
         durationS: _pumpDuration.clamp(PumpLimits.min, PumpLimits.max),
       );
-      notifyListeners(); // shows "waiting for the pump node"
+      notifyListeners();
     } on BleException catch (e) {
       debugPrint('BLE settings send failed: ${e.message}');
       _failCommand(e.message);
@@ -663,10 +550,6 @@ class ThresholdProvider extends ChangeNotifier {
     _lastBleError = message;
     notifyListeners();
   }
-
-  // ============================================================
-  // DISPOSE
-  // ============================================================
 
   @override
   void dispose() {

@@ -1,21 +1,10 @@
-// lib/config/app_messages.dart
-//
-// Single source of truth for user-facing status and error wording.
-// Every screen, provider and the status bar read their text from here, so the
-// same problem always reads the same way.
-//
-// Style rules
-//  - Status bar text: short fragment, no full stop. " – " separates the cause,
-//    "…" means work is in progress.
-//  - Banners, snackbars and dialogs: full sentences end with a full stop.
-//    Plain confirmations may be fragments ("Name updated").
-//  - Say what happened, then what to do: "Check X and try again."
-//  - No "Please". No raw exception text ($e, plugin messages) shown to users.
+// Shared wording for status messages and errors. Keep status bar text short and
+// use an ellipsis while work is in progress. Error messages should explain what
+// happened and what the user can do next. Keep exception details in the logs.
 
 class AppMessages {
   AppMessages._();
 
-  // ---- Status bar (connection_status_overlay.dart) ---------------------
   static const String noInternet = 'No internet connection';
   static const String slowInternet = 'Slow internet connection';
   static const String deviceNoData = 'Device not responding – no data received';
@@ -26,10 +15,8 @@ class AppMessages {
   static const String gatewayQuiet = 'Gateway not responding';
   static const String sensorsSilent = 'Sensors not reporting';
 
-  // ---- Confirmations ---------------------------------------------------
   static const String disconnected = 'Disconnected';
 
-  // ---- Errors / warnings (sentences) ------------------------------------
   static const String generic = 'Something went wrong. Try again.';
   static const String noInternetRetry =
       'No internet connection. Check it and try again.';
@@ -44,7 +31,6 @@ class AppMessages {
   static String historyStale(String ago) =>
       'No new data for $ago. Check the gateway and sensor node.';
 
-  // ---- Auth ---------------------------------------------------------------
   static const String enterEmailFirst = 'Enter your email address first.';
   static const String invalidEmail = 'Enter a valid email address.';
   static const String resetFailed =

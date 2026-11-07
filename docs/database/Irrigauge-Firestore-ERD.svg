@@ -1,0 +1,191 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1740" height="1280" viewBox="0 0 1740 1280"><rect width="1740" height="1280" fill="white" />
+<text x="60" y="64" font-family="Arial, sans-serif" font-size="26" fill="#172b4d" font-weight="bold">Irrigauge | Firestore Entity-Relationship Diagram</text>
+<text x="60" y="109" font-family="Arial, sans-serif" font-size="14" fill="#172b4d">Reverse engineered from Flutter code and supplied Firebase screenshots | 01 November 2026 | As implemented</text>
+<rect x="60" y="170" width="440" height="380" fill="white" stroke="#334155" /><rect x="60" y="170" width="440" height="80" fill="#e8eef5" stroke="#334155" />
+<text x="75" y="199" font-family="Arial, sans-serif" font-size="17" fill="#172b4d" font-weight="bold">SENSOR_SNAPSHOT</text>
+<text x="75" y="225" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">sensors/{deviceId}</text>
+<line x1="60" y1="250" x2="500" y2="250" stroke="#e2e8f0" />
+<text x="66" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK</text>
+<text x="114" y="270" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">deviceId</text>
+<text x="316" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="60" y1="280" x2="500" y2="280" stroke="#e2e8f0" />
+<text x="66" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="300" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">sensor1_moisture</text>
+<text x="316" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="310" x2="500" y2="310" stroke="#e2e8f0" />
+<text x="66" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="330" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">sensor2_moisture</text>
+<text x="316" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="340" x2="500" y2="340" stroke="#e2e8f0" />
+<text x="66" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="360" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">sensor3_moisture</text>
+<text x="316" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="370" x2="500" y2="370" stroke="#e2e8f0" />
+<text x="66" y="390" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="390" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">humidity</text>
+<text x="316" y="390" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="400" x2="500" y2="400" stroke="#e2e8f0" />
+<text x="66" y="420" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="420" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">Temperature</text>
+<text x="316" y="420" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="430" x2="500" y2="430" stroke="#e2e8f0" />
+<text x="66" y="450" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="450" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">pump1_active</text>
+<text x="316" y="450" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">boolean</text>
+<line x1="60" y1="460" x2="500" y2="460" stroke="#e2e8f0" />
+<text x="66" y="480" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="480" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">pump2_active</text>
+<text x="316" y="480" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">boolean</text>
+<line x1="60" y1="490" x2="500" y2="490" stroke="#e2e8f0" />
+<text x="66" y="510" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="510" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">pump3_active</text>
+<text x="316" y="510" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">boolean</text>
+<line x1="60" y1="520" x2="500" y2="520" stroke="#e2e8f0" />
+<text x="66" y="540" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="540" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">timestamp</text>
+<text x="316" y="540" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">Timestamp</text>
+<rect x="650" y="170" width="440" height="200" fill="white" stroke="#334155" /><rect x="650" y="170" width="440" height="80" fill="#e8eef5" stroke="#334155" />
+<text x="665" y="199" font-family="Arial, sans-serif" font-size="17" fill="#172b4d" font-weight="bold">IRRIGATION_SETTINGS</text>
+<text x="665" y="225" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">thresholds/{deviceId}</text>
+<line x1="650" y1="250" x2="1090" y2="250" stroke="#e2e8f0" />
+<text x="656" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK</text>
+<text x="704" y="270" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">deviceId</text>
+<text x="906" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="650" y1="280" x2="1090" y2="280" stroke="#e2e8f0" />
+<text x="656" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="300" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">thresholdPercentage</text>
+<text x="906" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="650" y1="310" x2="1090" y2="310" stroke="#e2e8f0" />
+<text x="656" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="330" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">duration</text>
+<text x="906" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="650" y1="340" x2="1090" y2="340" stroke="#e2e8f0" />
+<text x="656" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="360" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">irrigationMode</text>
+<text x="906" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string</text>
+<rect x="60" y="690" width="440" height="260" fill="white" stroke="#334155" /><rect x="60" y="690" width="440" height="80" fill="#e8eef5" stroke="#334155" />
+<text x="75" y="719" font-family="Arial, sans-serif" font-size="17" fill="#172b4d" font-weight="bold">HISTORY_PARENT</text>
+<text x="75" y="745" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">history/{deviceId}</text>
+<line x1="60" y1="770" x2="500" y2="770" stroke="#e2e8f0" />
+<text x="66" y="790" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK</text>
+<text x="114" y="790" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">deviceId</text>
+<text x="316" y="790" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="60" y1="800" x2="500" y2="800" stroke="#e2e8f0" />
+<text x="66" y="820" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="820" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageHumidity</text>
+<text x="316" y="820" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="830" x2="500" y2="830" stroke="#e2e8f0" />
+<text x="66" y="850" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="850" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageMoisture</text>
+<text x="316" y="850" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="860" x2="500" y2="860" stroke="#e2e8f0" />
+<text x="66" y="880" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="880" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageTemperature</text>
+<text x="316" y="880" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="60" y1="890" x2="500" y2="890" stroke="#e2e8f0" />
+<text x="66" y="910" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="910" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">historyTimeStamp</text>
+<text x="316" y="910" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">Timestamp</text>
+<line x1="60" y1="920" x2="500" y2="920" stroke="#e2e8f0" />
+<text x="66" y="940" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="114" y="940" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">pumpStatus</text>
+<text x="316" y="940" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">boolean</text>
+<rect x="650" y="690" width="440" height="290" fill="white" stroke="#334155" /><rect x="650" y="690" width="440" height="80" fill="#e8eef5" stroke="#334155" />
+<text x="665" y="719" font-family="Arial, sans-serif" font-size="17" fill="#172b4d" font-weight="bold">HISTORY_RECORD</text>
+<text x="665" y="745" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">history/{deviceId}/records/{recordId}</text>
+<line x1="650" y1="770" x2="1090" y2="770" stroke="#e2e8f0" />
+<text x="656" y="790" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK*</text>
+<text x="704" y="790" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">deviceId</text>
+<text x="906" y="790" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="650" y1="800" x2="1090" y2="800" stroke="#e2e8f0" />
+<text x="656" y="820" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK*</text>
+<text x="704" y="820" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">recordId</text>
+<text x="906" y="820" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="650" y1="830" x2="1090" y2="830" stroke="#e2e8f0" />
+<text x="656" y="850" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="850" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageMoisture</text>
+<text x="906" y="850" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int</text>
+<line x1="650" y1="860" x2="1090" y2="860" stroke="#e2e8f0" />
+<text x="656" y="880" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="880" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageHumidity</text>
+<text x="906" y="880" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int, optional</text>
+<line x1="650" y1="890" x2="1090" y2="890" stroke="#e2e8f0" />
+<text x="656" y="910" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="910" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">averageTemperature</text>
+<text x="906" y="910" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">int, optional</text>
+<line x1="650" y1="920" x2="1090" y2="920" stroke="#e2e8f0" />
+<text x="656" y="940" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="940" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">historyTimeStamp</text>
+<text x="906" y="940" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">Timestamp</text>
+<line x1="650" y1="950" x2="1090" y2="950" stroke="#e2e8f0" />
+<text x="656" y="970" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="704" y="970" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">pumpStatus</text>
+<text x="906" y="970" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">boolean / legacy int</text>
+<rect x="1240" y="170" width="440" height="290" fill="white" stroke="#334155" /><rect x="1240" y="170" width="440" height="80" fill="#e8eef5" stroke="#334155" />
+<text x="1255" y="199" font-family="Arial, sans-serif" font-size="17" fill="#172b4d" font-weight="bold">USER_PROFILE</text>
+<text x="1255" y="225" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">users/{uid}</text>
+<line x1="1240" y1="250" x2="1680" y2="250" stroke="#e2e8f0" />
+<text x="1246" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold">PK</text>
+<text x="1294" y="270" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">uid</text>
+<text x="1496" y="270" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string [path]</text>
+<line x1="1240" y1="280" x2="1680" y2="280" stroke="#e2e8f0" />
+<text x="1246" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="300" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">createdAt</text>
+<text x="1496" y="300" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">Timestamp</text>
+<line x1="1240" y1="310" x2="1680" y2="310" stroke="#e2e8f0" />
+<text x="1246" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="330" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">lastSignIn</text>
+<text x="1496" y="330" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">Timestamp</text>
+<line x1="1240" y1="340" x2="1680" y2="340" stroke="#e2e8f0" />
+<text x="1246" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="360" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">email</text>
+<text x="1496" y="360" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string, optional</text>
+<line x1="1240" y1="370" x2="1680" y2="370" stroke="#e2e8f0" />
+<text x="1246" y="390" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="390" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">name</text>
+<text x="1496" y="390" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string, optional</text>
+<line x1="1240" y1="400" x2="1680" y2="400" stroke="#e2e8f0" />
+<text x="1246" y="420" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="420" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">photoUrl</text>
+<text x="1496" y="420" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string, optional</text>
+<line x1="1240" y1="430" x2="1680" y2="430" stroke="#e2e8f0" />
+<text x="1246" y="450" font-family="Arial, sans-serif" font-size="12" fill="#172b4d" font-weight="bold" />
+<text x="1294" y="450" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">phoneNumber</text>
+<text x="1496" y="450" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">string, optional</text>
+<polyline points="500,300 650,300" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="7 5" />
+<line x1="508" y1="291" x2="508" y2="309" stroke="#334155" stroke-width="1.5" />
+<circle cx="525" cy="300" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<line x1="642" y1="309" x2="642" y2="291" stroke="#334155" stroke-width="1.5" />
+<circle cx="625" cy="300" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<text x="535" y="281" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">same deviceId</text>
+<polyline points="280,550 280,690" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="7 5" />
+<line x1="289" y1="558" x2="271" y2="558" stroke="#334155" stroke-width="1.5" />
+<circle cx="280" cy="575" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<line x1="271" y1="682" x2="289" y2="682" stroke="#334155" stroke-width="1.5" />
+<circle cx="280" cy="665" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<text x="297" y="620.0" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">same deviceId</text>
+<polyline points="500,820 650,820" fill="none" stroke="#334155" stroke-width="1.5" />
+<line x1="508" y1="811" x2="508" y2="829" stroke="#334155" stroke-width="1.5" />
+<circle cx="525" cy="820" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<line x1="649" y1="829" x2="634" y2="820" stroke="#334155" stroke-width="1.5" />
+<line x1="649" y1="811" x2="634" y2="820" stroke="#334155" stroke-width="1.5" />
+<line x1="649" y1="820" x2="634" y2="820" stroke="#334155" stroke-width="1.5" />
+<circle cx="625" cy="820" r="5" fill="white" stroke="#334155" stroke-width="1.5" />
+<text x="535" y="801" font-family="Arial, sans-serif" font-size="12" fill="#172b4d">records path</text>
+<rect x="1240" y="530" width="440" height="115" fill="#f8fafc" stroke="#cbd5e1" />
+<text x="1252" y="555" font-family="Arial, sans-serif" font-size="14" fill="#172b4d" font-weight="bold">USER RELATIONSHIP</text>
+<text x="1252" y="579" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">uid matches Firebase Authentication UID. No stored user-</text>
+<text x="1252" y="598" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">to-device relationship was found. Pairing is stored in</text>
+<text x="1252" y="617" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">local SharedPreferences, not Firestore.</text>
+<rect x="1240" y="680" width="440" height="130" fill="#f8fafc" stroke="#cbd5e1" />
+<text x="1252" y="705" font-family="Arial, sans-serif" font-size="14" fill="#172b4d" font-weight="bold">HISTORY DISTINCTION</text>
+<text x="1252" y="729" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">The screenshot confirms fields on the parent document AND</text>
+<text x="1252" y="748" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">a records subcollection. The app queries records only; it</text>
+<text x="1252" y="767" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">does not read these parent summary fields.</text>
+<rect x="1240" y="850" width="440" height="150" fill="#f8fafc" stroke="#cbd5e1" />
+<rect x="60" y="1100" width="1620" height="130" fill="#f8fafc" stroke="#cbd5e1" />
+<text x="72" y="1125" font-family="Arial, sans-serif" font-size="14" fill="#172b4d" font-weight="bold">RELATIONSHIP LEGEND</text>
+<text x="72" y="1149" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">Circle + bar = zero or one (0..1); circle + crow foot = zero or many (0..N). Dashed lines = non-identifying shared-ID associations. Solid line = identifying path relationship. Firestore does not enforce foreign keys; history</text>
+<text x="72" y="1168" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">records may exist without a populated parent document. No ownership connection is invented.</text>
+<text x="1252" y="875" font-family="Arial, sans-serif" font-size="14" fill="#172b4d" font-weight="bold">KEY NOTATION</text><text x="1252" y="899" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">Path keys are not stored body fields.</text><text x="1252" y="918" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">PK* = composite key (deviceId, recordId).</text><text x="1252" y="937" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">Record bodies were not visible in the</text><text x="1252" y="956" font-family="Arial, sans-serif" font-size="13" fill="#172b4d">supplied screenshots.</text></svg>

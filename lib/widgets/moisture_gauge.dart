@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class MoistureGauge extends StatelessWidget {
   final double averageMoisture;
 
-  /// Gauge radius. Smaller values make the card more compact.
+  /// Radius of the moisture gauge.
   final double radius;
 
   const MoistureGauge({
@@ -48,7 +48,6 @@ class MoistureGauge extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -63,13 +62,12 @@ class MoistureGauge extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            // Circular Gauge – rotated to start from bottom
+            // Start the gauge at the bottom of the dial.
             Stack(
               alignment: Alignment.center,
               children: [
                 Transform.rotate(
                   angle: 180 * 3.14159 / 180,
-                  // -90 degrees (clockwise from bottom)
                   child: SizedBox(
                     width: radius * 2,
                     height: radius * 2,

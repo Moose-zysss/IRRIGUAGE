@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'gradient_background.dart';
 
-/// Shared building blocks so every secondary screen looks and behaves the same
-/// (Nielsen #4 – consistency and standards).
 class AppUi {
   AppUi._();
 
@@ -12,7 +10,7 @@ class AppUi {
   static const Color tealDeep = Color(0xFF0B3B3F);
   static const Color surface = Color(0xFF123F42);
 
-  /// Text-field look used inside dialogs and forms.
+  /// Field decoration shared by dialogs and forms.
   static InputDecoration inputDecoration(String label, {Widget? suffixIcon}) {
     OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -39,7 +37,7 @@ class AppUi {
   );
 }
 
-/// Glass card used for every grouped block of content.
+/// Card for a group of related controls.
 class AppGlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -75,7 +73,7 @@ class AppGlassCard extends StatelessWidget {
   }
 }
 
-/// Small caps label that names a group of settings (visual hierarchy).
+/// Heading for a group of settings.
 class AppSectionLabel extends StatelessWidget {
   final String text;
 
@@ -133,8 +131,8 @@ class AppIconBubble extends StatelessWidget {
   }
 }
 
-/// Standard row: icon + title + optional description + optional trailing.
-/// A chevron appears automatically when the row is tappable (recognition).
+/// Settings row with an optional description and trailing widget. Tappable rows
+/// show a chevron by default.
 class AppTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -158,7 +156,7 @@ class AppTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showChevron = chevron && onTap != null && trailing == null;
-    // Material(transparency) so the ripple draws ABOVE the card's gradient.
+    // Draw the touch ripple above the gradient.
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -227,7 +225,7 @@ class AppTile extends StatelessWidget {
   }
 }
 
-/// Label / value line used for device details.
+/// Displays a device detail as a label and value.
 class AppInfoRow extends StatelessWidget {
   final String label;
   final String value;
@@ -264,7 +262,6 @@ class AppInfoRow extends StatelessWidget {
   }
 }
 
-/// Themed switch that matches the app palette.
 class AppSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -284,7 +281,6 @@ class AppSwitch extends StatelessWidget {
   }
 }
 
-/// Dialogs in the app theme.
 class AppDialog {
   AppDialog._();
 
@@ -378,8 +374,7 @@ class AppDialog {
   }
 }
 
-/// Scaffold for pushed (secondary) screens: same gradient header style as the
-/// main app, plus a clear Back button (Nielsen #3 – user control and freedom).
+/// Secondary screen layout with a gradient header and back navigation.
 class SubPageScaffold extends StatelessWidget {
   final String title;
   final String? subtitle;
